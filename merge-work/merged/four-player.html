@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>暮潮地穴</title>
+<style>
+  html,body{margin:0;padding:0;background:#0b0d12;height:100%;overflow:hidden;}
+  body{display:flex;align-items:center;justify-content:center;}
+  #cv{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;
+      background:#0b0d12;outline:none;cursor:crosshair;}
+  *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  /* 竖屏提示:仅触摸设备(手机/平板)竖屏时盖住游戏,提示旋转到横屏 */
+  #rotate{display:none;}
+  @media (orientation:portrait) and (pointer:coarse){
+    #cv{display:none !important;}
+    #rotate{
+      display:flex;position:fixed;inset:0;z-index:9999;
+      flex-direction:column;align-items:center;justify-content:center;gap:26px;
+      background:#0b0d12;color:#ffd86b;text-align:center;
+      font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    }
+    #rotate .phone{
+      width:58px;height:100px;border:4px solid #ffd86b;border-radius:14px;
+      box-sizing:border-box;position:relative;animation:pk-rot 1.9s ease-in-out infinite;
+    }
+    #rotate .phone::after{
+      content:'';position:absolute;left:50%;bottom:8px;transform:translateX(-50%);
+      width:20px;height:3px;background:#ffd86b;border-radius:2px;
+    }
+    #rotate .t1{font-size:21px;font-weight:bold;letter-spacing:3px;}
+    #rotate .t2{font-size:12px;color:#8a7a4a;letter-spacing:2px;}
+    @keyframes pk-rot{0%,38%{transform:rotate(0);}62%,100%{transform:rotate(-90deg);}}
+  }
+</style>
+<link rel="manifest" href="manifest.webmanifest?v=2.1.1">
+<link rel="icon" type="image/x-icon" href="icons/favicon.ico?v=2.1.1">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png?v=2.1.1">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=2.1.1">
+<meta name="theme-color" content="#0c1830">
+<link rel="stylesheet" href="standalone.css">
+<link rel="stylesheet" href="qinyin-cg.css?v=dream-impact-cg">
+<script src="standalone.js"></script>
+<script src="js/net-config.defaults.js"></script>
+<script src="js/net-config.js"></script>
+<link rel="stylesheet" href="dungeon-catalog.css">
+<link rel="stylesheet" href="arena.css">
+</head>
+<body>
+<section id="bell-arena" hidden aria-labelledby="bell-title">
+  <div class="bell-shell">
+    <header class="bell-header">
+      <div class="bell-brand">
+        <span class="bell-emblem" aria-hidden="true"></span>
+        <h1 id="bell-title">沉钟斗技场</h1>
+      </div>
+      <dl class="bell-wallet">
+        <div class="bell-date"><dt>赛程</dt><dd id="bell-day"></dd></div>
+        <div><dt>预测签</dt><dd id="bell-slips"></dd></div>
+        <div><dt>金币</dt><dd id="bell-gold"></dd></div>
+      </dl>
+      <button type="button" id="bell-sound" aria-pressed="true">音效</button>
+      <button type="button" id="bell-leave">回大厅</button>
+    </header>
+    <nav id="bell-cards" class="bell-cards" aria-label="竞技场赛程"></nav>
+    <div class="bell-content">
+      <div class="bell-left">
+        <div class="bell-ring">
+          <div class="bell-broadcast">
+            <span id="bell-phase" class="bell-phase"></span>
+            <progress id="bell-timeline" max="44" value="0" aria-label="赛程时间"></progress>
+            <input id="bell-scrub" type="range" min="0" max="44" step=".05" value="0" hidden aria-label="拖动回放时间">
+            <span id="bell-clock" class="bell-clock"></span>
+          </div>
+          <div class="bell-stage">
+            <canvas id="bell-ring" width="540" height="330" aria-label="斗技场战斗画面"></canvas>
+          </div>
+        </div>
+        <div class="bell-commentary">
+          <span class="bell-signal" aria-hidden="true"></span>
+          <div class="bell-feed" id="bell-feed"></div>
+        </div>
+      </div>
+      <aside class="bell-desk" aria-label="战术台">
+        <div class="bell-desk-header">
+          <h2 id="bell-match"></h2>
+          <p id="bell-status" role="status"></p>
+        </div>
+        <div class="bell-desk-center">
+          <div id="bell-scores" hidden aria-label="实时判分"></div>
+          <div id="bell-fighters"></div>
+        </div>
+        <div id="bell-actions"></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<canvas id="cv" width="960" height="540"></canvas>
+<div id="rotate">
+  <div class="phone"></div>
+  <div class="t1">请横屏游玩</div>
+  <div class="t2">ROTATE TO LANDSCAPE</div>
+</div>
+<script src="js/party-core.js?v=2.1.10"></script>
+<script src="js/pixel-art.js?v=2.1.9"></script>
+<script src="js/mobile-controls.js?v=1.5.5"></script>
+<script src="js/display.js?v=20261109"></script>
+<script src="js/atlas-renderer.js?v=2.1.9"></script>
+<script src="js/element-reactions.js?v=2.1.6"></script><script src="js/mage-motion.js?v=2.1.11"></script><script src="js/combat-status.js?v=2.1.6"></script><script src="js/element-rooms.js?v=2.1.6"></script><script src="js/party-engine.js?v=2.1.12"></script>
+<script src="js/biome-hazards.js?v=2.1.6"></script>
+<script src="js/dungeon.js?v=2.1.9"></script><script src="js/wander-event-text.js?v=2.1.8"></script><script src="js/wander-event-effects.js?v=2.1.8"></script><script src="js/wander-room.js?v=2.1.8"></script>
+<script src="js/content_weapons.js?v=2.1.12"></script>
+<script src="js/weapon-atropos.js?v=atropos-peak50"></script>
+<script src="js/weapon-dream-staff.js?v=2.1.1"></script>
+<script src="js/weapon-crimson-scythe.js?v=2.1.0"></script>
+<script src="js/weapon-cat-paw.js?v=2.1.4"></script>
+<script src="js/weapon-lanyu-whalesong-visuals.js?v=2.1.4"></script>
+<script src="js/weapon-lanyu-whalesong.js?v=2.1.4"></script>
+<script src="js/weapon-spring-parasol.js?v=2.1.12"></script>
+<script src="js/yubai-art.js?v=yubai-1"></script>
+<script src="js/yubai-weapon.js?v=1.5.5"></script>
+<script src="js/yubai-companion.js?v=2.1.0"></script>
+<script src="js/content_enemies.js"></script>
+<script src="js/content_heroes.js?v=2.1.10"></script>
+<script src="js/whale-skin.js?v=10"></script>
+<script src="js/skin-registry.js?v=2.1.10"></script>
+<script src="js/content_bosses.js?v=2.0.3"></script>
+<script src="js/boss-visual-polish.js?v=2.1.9"></script>
+<script src="js/boss-facing-data.js"></script>
+<script src="js/boss-facing.js?v=2.1.9"></script>
+<script src="js/xc-sprites.js?v=four-boss-1"></script>
+<script src="js/xc-tactics.js?v=four-boss-1"></script>
+<script src="js/xc-combat-director.js?v=four-boss-1"></script>
+<script src="js/xc-hit.js?v=four-boss-1"></script>
+<script src="js/xc-skill-visuals.js?v=four-boss-1"></script>
+<script src="js/xc-star-combos.js?v=four-boss-1"></script>
+<script src="js/xc-bookcraft-fx.js?v=four-boss-1"></script>
+<script src="js/xc-hidden-combos.js?v=four-boss-1"></script>
+<script src="js/xc-signatures.js?v=four-boss-1"></script>
+<script src="js/xc-finale.js?v=four-boss-1"></script>
+<script src="js/xc-echo-controller.js?v=four-boss-1"></script>
+<script src="js/xc-encounter.js?v=xingchen-hotfix-1"></script>
+<script src="js/meng-encounter.js?v=four-boss-1"></script>
+<script src="js/meng-expansion.js?v=four-boss-1"></script>
+<script src="js/meng-geometry.js?v=four-boss-1"></script>
+<script src="js/meng-signatures.js?v=four-boss-1"></script>
+<script src="js/meng-visuals.js?v=four-boss-1"></script>
+<script src="js/meng-mechanics-visuals.js?v=four-boss-1"></script>
+<script src="js/sy-boss.js?v=four-boss-1"></script>
+<script src="js/lunordia-domain.js?v=2.0.1"></script>
+<script src="js/lunar-reflection.js?v=four-boss-1"></script>
+<script src="js/lunar-encounter.js?v=yubai-1"></script>
+<script src="js/lunar-visuals.js?v=four-boss-1"></script>
+<script src="js/suzu-boss.js"></script>
+<script src="js/suzu-visuals.js?v=2.1.9"></script>
+<script src="js/wunai-boss.js"></script>
+<script src="js/wunai-visuals.js?v=2.1.9"></script>
+<script src="js/lanyu-boss.js"></script>
+<script src="js/lanyu-visuals.js?v=2.1.9"></script>
+<script src="js/party-boss-challenge.js?v=2.0.2"></script>
+<script src="js/content_buffs.js?v=2.1.6"></script>
+<script src="js/content_music.js"></script>
+<script src="js/floor-services.js?v=2.1.9"></script>
+<script src="js/terrain-art.js?v=2.1.9"></script>
+<script src="js/pixel-world.js?v=2.1.9"></script>
+<script src="js/meta.js?v=1.5.4"></script>
+<script src="js/upgrades.js?v=skill-ten-forge-six-20261110"></script>
+<script src="js/party-boss-view.js?v=auto40-moon"></script>
+<script src="js/moon-ascension.js?v=2.1.5"></script>
+<script src="js/net.js?v=heroes-boss-shield-1"></script>
+<script src="js/auto-policy.js"></script><script src="js/adventure-controls.js?v=2.0.1"></script>
+<script src="js/trial-art.js"></script><script src="js/expedition.js?v=2.1.8"></script><script src="js/trial-weapon-art.js"></script><script src="js/arsenal.js?v=2.1.12"></script><script src="js/trial-effects.js"></script><script src="js/blade-pressure.js"></script><script src="js/trial-skills.js"></script><script src="js/trial-guide.js"></script><script src="js/native-boss-guide.js?v=2.0.2"></script><script src="js/weapon-guide.js?v=2.1.12"></script><script src="js/dungeon-catalog.js?v=2.1.7"></script>
+<script src="js/challenge.js"></script><script src="js/arena-save.js"></script><script src="js/title-screen.js?v=2.1.9"></script><script src="js/lobby-stations.js?v=2.1.9"></script><script src="js/party-main.js?v=2.1.12"></script>
+<script src="js/host-api.js?v=atropos-rebalance"></script>
+<script src="js/qinyin-cg.js?v=1.5.4"></script>
+<script>
+/* 手机:首次触摸时尝试进入全屏并锁定横屏(Android/PWA 生效;iOS 不支持则静默,靠上方竖屏提示兜底) */
+(function () {
+  var tried = false;
+  function lockLandscape() {
+    var so = screen.orientation;
+    if (!so || !so.lock) return;   // iOS Safari 等无 orientation.lock:跳过,用竖屏提示引导手动旋转
+    var lock = function () { try { so.lock('landscape')['catch'](function () {}); } catch (e) {} };
+    if (document.fullscreenElement || document.webkitFullscreenElement) { lock(); return; }
+    var el = document.documentElement, rf = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (rf) { try { var p = rf.call(el); if (p && p.then) p.then(lock)['catch'](lock); else lock(); } catch (e) { lock(); } }
+    else lock();
+  }
+  function onFirstTouch() { if (tried) return; tried = true; lockLandscape(); }
+  addEventListener('touchend', onFirstTouch, { passive: true });
+})();
+</script>
+<script src="js/arena-skills.js"></script>
+<script src="js/arena-skill-casts.js"></script>
+<script src="js/arena-native.js"></script>
+<script src="js/arena-effects.js"></script>
+<script src="js/arena-combat.js"></script>
+<script src="js/arena-monsters.js"></script>
+<script src="js/arena-view.js?v=2.1.9"></script>
+<script src="js/arena.js"></script>
+<script src="js/codex-skill-index.js?v=2.0.2"></script>
+<script src="js/hidden-boss-codex.js?v=2.1.7"></script>
+<button type="button" hidden id="setup-code">复制房间码</button><section id="party-space"><div class="party-toolbar"><b>暮潮 · 潮汐集会厅</b><span id="party-count"></span><button id="party-return" hidden>返回选角</button><button id="party-exit">离开</button></div><div id="party-entry"><label for="party-nickname">联机昵称</label><input id="party-nickname" maxlength="24" placeholder="最多 12 个字，留空显示座位号" autocomplete="nickname" spellcheck="false"><label for="party-code">队友的房间码</label><input id="party-code" placeholder="WH-…" autocomplete="off" spellcheck="false" maxlength="23" autocomplete="off"><button id="party-join">加入房间</button><button id="party-create">创建房间</button><button id="party-net" type="button">服务器设置</button></div><div id="party-controls" hidden><button id="party-copy">复制房间码</button><select id="party-mode" aria-label="房主选择模式"><option value="normal">普通冒险</option><option value="trial">试炼之地</option><option value="hard">困难冒险</option><option value="daily">每日挑战</option></select><select id="party-map-size" aria-label="地图大小（房主可选）"><option value="small">小地图</option><option value="large" selected>大地图</option></select><span id="party-mode-label"></span></div><p id="party-note" role="status"></p><canvas id="party-floor" width="800" height="360"></canvas></section>
+<style>
+#party-talent:not([hidden]){position:fixed;inset:0;z-index:980;background:#0d1525f8;color:#fff;display:grid;align-content:center;text-align:center;gap:1rem;font:600 clamp(14px,3vh,22px) sans-serif;padding:4vh 4vw;overflow:auto}
+#party-talent .cards{display:flex;gap:3vw;justify-content:center}
+#party-talent button{color:#f1ede1;background:#243346;border:1px solid #788899;border-radius:8px;width:27vw;min-height:35vh;padding:1em;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:.6em}
+#party-talent strong{font-size:clamp(15px,4vh,25px)}#party-talent span{font-size:clamp(12px,2.9vh,18px)}#party-talent small{min-height:1.5em;display:flex;gap:.4em}#party-talent small b{color:#152239;padding:.2em .45em;border-radius:4px}
+</style><aside id="party-talent" hidden><header><h2>选择天赋</h2><p>全队选择同一项后生效，确认前可改选</p><div class="ballot-summary"><span id="talent-count"></span><progress id="talent-progress"></progress></div></header><div class="cards"></div></aside>
+<aside id="party-vote" hidden><b></b><div id="vote-seats"></div><button id="party-yes">同意</button><button id="party-no">不同意</button></aside>
+<style>
+#party-space{position:fixed;inset:0;background:#101924;color:#f1e8d5;z-index:900;font:16px system-ui;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);padding:1.5vh 3vw;gap:4px;box-sizing:border-box}
+#party-space[hidden],#party-space [hidden],#party-vote[hidden]{display:none}
+.party-toolbar,#party-entry,#party-controls{display:flex;align-items:center;gap:10px}.party-toolbar b{font-size:20px;color:#f8cd80}.party-toolbar #party-exit{margin-left:auto}
+#party-space button,#party-space select,#party-space input,#party-vote button{font:inherit;padding:5px 12px;background:#263849;color:white;border:1px solid #7591a3;border-radius:4px}
+#party-code{min-width:0;width:36vw}#party-note{margin:0;color:#c5d5dd}#party-floor{width:100%;height:100%;object-fit:fill;touch-action:none;image-rendering:pixelated}
+#party-vote{position:fixed;inset:32% auto auto 50%;transform:translateX(-50%);background:#142634;color:#fff;padding:20px;z-index:950;border:2px solid #dcb465;text-align:center}#party-vote b{display:block;margin-bottom:12px}#party-vote button{margin:4px}
+</style>
+
+<script src="js/net-setup.js"></script><script src="js/party-mqtt.js"></script><script src="js/party-direct.js"></script><script src="js/party-room.js?v=2.1.7"></script><style>
+#setup-code{position:fixed;left:50%;bottom:max(1vh,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:890;background:#123c3e;color:#e4fff8;border:1px solid #79b7aa;padding:0 12px;min-height:40px;white-space:nowrap;border-radius:3px;font:600 clamp(11px,1.5vw,15px) monospace}
+#party-space{background:#101f26;grid-template-rows:auto auto auto minmax(0,1fr);padding:.6vh 1.4vw;gap:2px}
+#party-floor{background:#142c32 url('assets/tide-hall.webp') center/100% 100% no-repeat}
+#party-space:not([hidden]):has(#party-entry:not([hidden])){background:linear-gradient(90deg,#091a23f5,#10252de8 56%,#0c242a9c),url('assets/tide-hall.webp') center/cover;display:flex;flex-direction:column;justify-content:center;padding:8vw;gap:12px}
+#party-entry:not([hidden])~#party-floor{display:none}
+#party-space button,#party-space input,#party-space select{background:#172e36;border-color:#557078}
+</style><small id="peer-status" hidden></small><section id="peer-panel" hidden><article><h2 id="peer-title"></h2><div id="peer-measure" hidden></div><div id="peer-choices" aria-label="可选操作"></div><button id="peer-resume"></button></article></section><style>
+#peer-measure{max-width:min(84vw,520px);margin:0 auto 10px;font-size:clamp(11px,3vh,15px);line-height:1.5;color:#c8dce1}#peer-status{white-space:nowrap;max-width:92vw;position:fixed;left:50%;bottom:max(1vh,env(safe-area-inset-bottom));transform:translateX(-50%);pointer-events:none;color:white;background:#11232bca;padding:2px 6px;font:12px system-ui}
+#peer-panel:not([hidden]){position:fixed;inset:0;background:#081420c9;display:grid;place-items:center;z-index:902;color:#eee;font-family:system-ui}#peer-panel article{max-height:95vh;overflow:auto;text-align:center}#peer-panel h2{font-size:clamp(15px,4vh,24px)}#peer-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}#peer-panel button{font:inherit;color:#fff;background:#233744;border:1px solid #87998c;border-radius:4px;padding:6px 12px}#peer-panel [aria-pressed=true]{background:#316e65}#peer-resume{margin-top:8px}
+</style><script src="vendor/fflate/fflate-0.8.3.js"></script><script src="js/party-encounter.js"></script><style>
+#party-talent:not([hidden]){background:radial-gradient(ellipse at 50% 45%,#192938,#080f17 82%);gap:clamp(12px,4vh,26px);padding:12px max(4vw,env(safe-area-inset-right)) 12px max(4vw,env(safe-area-inset-left));box-sizing:border-box}
+#party-talent h2{color:#f6e6be;font-size:clamp(20px,5vh,32px);letter-spacing:.12em;margin:0}
+#party-talent header p{font-size:clamp(12px,2.7vh,17px);color:#bbcbd6;margin:4px 0 0}
+#party-talent .cards{gap:clamp(12px,2.4vw,24px);align-items:stretch}
+#party-talent button{width:min(27vw,300px);border-radius:1px;border:2px solid #556777;border-top-color:#b19363;background:linear-gradient(155deg,#243442,#101a25);min-height:clamp(116px,36vh,208px);align-items:flex-start;justify-content:flex-start;text-align:left;padding:clamp(10px,2.5vh,21px);gap:6px}
+#party-talent strong{color:#f4dfae}#party-talent span{color:#d2dce5;line-height:1.4}
+#party-talent button[aria-pressed=true]{border-color:#f4d48a;background:linear-gradient(150deg,#38423f,#172632)}
+#party-talent small{margin-top:auto;align-items:center}#party-talent small b{border-radius:1px;font-size:12px}
+#party-vote{inset:auto auto max(10px,env(safe-area-inset-bottom)) 50%;box-sizing:border-box;width:min(320px,80vw);padding:10px 14px;background:linear-gradient(#203140,#101a25);border:2px solid #be9c5a;box-shadow:0 3px 0 #080d12;color:#f6e6be}
+#party-vote b{margin:0 0 5px}#vote-seats{display:flex;gap:5px;justify-content:center;margin-bottom:5px}
+#vote-seats span{font:600 12px sans-serif;background:#101923;color:#bac8d3;border-bottom:2px solid #657687;padding:2px 5px}
+#vote-seats .ready{color:#b3f4d5;border-color:#68d7a1}
+#party-vote button{border-radius:1px;min-height:44px;min-width:41%;margin:1px 3px;font-weight:bold}
+#party-yes{background:#204c40!important;border-color:#78cbaa!important}#party-no{background:#33272d!important;border-color:#8f6d71!important}
+</style><section id="party-leave" role="dialog" aria-modal="true" aria-labelledby="leave-title" hidden><article><h2 id="leave-title"></h2><button id="leave-cancel">留在房间</button><button id="leave-ok">离开房间</button></article></section>
+<style>#party-leave:not([hidden]){position:fixed;inset:0;z-index:10005;display:grid;place-items:center;background:#081420ba;color:#f5e7cc;font-family:system-ui}#party-leave article{background:#192a38;border:2px solid #c59f58;padding:14px;text-align:center}#party-leave h2{font-size:17px}#party-leave button,#party-return,#party-exit{min-height:44px}#party-leave button{background:#243c47;color:white;border:1px solid #84989a;padding:6px 14px;margin:4px}#party-return{margin-left:auto}.party-toolbar #party-return:not([hidden])+#party-exit{margin-left:0}</style><dialog id="code-dialog"><label for="copy-value">长按复制房间码</label><input id="copy-value" readonly><button id="copy-done" type="button">完成</button></dialog><output id="copy-status" role="status" hidden>房间码已复制</output><link rel="stylesheet" href="party-ui.css?v=2.1.9"><script src="js/party-space.js?v=2.1.12"></script></body>
+</html>

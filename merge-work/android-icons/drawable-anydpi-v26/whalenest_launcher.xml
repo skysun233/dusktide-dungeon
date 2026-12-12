@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/whalenest_icon_background" />
+    <foreground>
+        <inset android:drawable="@drawable/whalenest" android:inset="19.45%" />
+    </foreground>
+</adaptive-icon>

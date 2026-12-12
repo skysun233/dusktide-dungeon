@@ -1,0 +1,22 @@
+[Unit]
+Description=Dusktide Dungeon account and save service
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=dusktide-cloud
+WorkingDirectory=/opt/dusktide-cloud
+Environment=DUNGEON_DATA=/var/lib/dusktide-cloud
+Environment=DUNGEON_WEB=/opt/dusktide-cloud/www
+Environment=DUNGEON_TRUST_LOCAL_PROXY=1
+Environment=DUNGEON_MAINLAND_ONLY=1
+ExecStart=/opt/node-v24.11.0-linux-x64/bin/node /opt/dusktide-cloud/server/cloud-server.cjs
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

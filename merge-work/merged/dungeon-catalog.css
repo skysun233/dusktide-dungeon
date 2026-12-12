@@ -1,0 +1,22 @@
+#dungeon-catalog{position:fixed;inset:max(2vh,env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) max(2vh,env(safe-area-inset-bottom)) max(3vw,env(safe-area-inset-left));box-sizing:border-box;z-index:2200;display:flex;flex-direction:column;color:#efe8d4;background:#14222b;border:1px solid #73827f;border-radius:10px;font:clamp(14px,2.3vh,20px)/1.6 "Microsoft YaHei",sans-serif;box-shadow:0 0 0 100vmax #071018ee;overflow:hidden;touch-action:manipulation}
+#dungeon-catalog header{display:flex;align-items:center;gap:1em;padding:.45em 1em;background:#22333a;border-bottom:1px solid #586568}
+#dungeon-catalog strong{color:#f4dc9d;font-size:1.25em}#dungeon-catalog nav{display:flex;gap:.4em}#dungeon-catalog button{font:inherit;border:1px solid transparent;color:inherit;background:transparent;padding:.42em .85em;cursor:pointer;border-radius:4px}#dungeon-catalog .leave{margin-left:auto;border-color:#64736d}
+#dungeon-catalog main{display:grid;grid-template-columns:minmax(130px,32%) 1fr;min-height:0;flex:1}#dungeon-catalog aside,#dungeon-catalog article{overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#dungeon-catalog aside{display:flex;flex-direction:column;gap:2px;background:#192b32;padding:.5em;border-right:1px solid #46585b}#dungeon-catalog aside button{text-align:left;flex:none}#dungeon-catalog [aria-current],#dungeon-catalog [aria-pressed=true]{background:#394e50;color:#ffe3a4;border-color:#75857b}#dungeon-catalog article{padding:1.1em 1.7em}#dungeon-catalog h2{margin:.2em 0 .5em;line-height:1.35}#dungeon-catalog small{color:#d8bd7b}#dungeon-catalog p{margin:.6em 0;line-height:1.7;overflow-wrap:anywhere}
+
+#dungeon-catalog article p{margin:.75em 0}#dungeon-catalog article p b{display:block;color:#edce8c;font-weight:600;line-height:1.5}
+
+#dungeon-catalog .codex-skills{margin:0 0 1rem}
+#dungeon-catalog .codex-skills h3,#dungeon-catalog .codex-skills h4{margin:.25em 0;color:#f4dc9d}
+#dungeon-catalog .codex-skill-grid{display:grid;grid-template-columns:minmax(120px,.76fr) minmax(0,1.65fr);gap:.7em}
+#dungeon-catalog .codex-skill-picker,#dungeon-catalog .codex-skill-preview{min-width:0;background:#102029;border:1px solid #435b58;padding:.5em;border-radius:4px}
+#dungeon-catalog .codex-skill-picker input,#dungeon-catalog .codex-skill-preview input{width:100%;accent-color:#e5ba84}
+#dungeon-catalog .codex-skill-picker input{font:inherit;color:inherit;background:#233842;padding:.22em .5em;border:1px solid #5e7472}
+#dungeon-catalog .codex-skill-choices{display:flex;flex-direction:column;overflow:auto;max-height:32vh;margin-top:.35em}
+#dungeon-catalog .codex-skill-choices button{text-align:left;line-height:1.18;padding:.44em .55em;white-space:normal}
+#dungeon-catalog .codex-skill-preview iframe{display:block;width:100%;height:auto;max-height:32vh;aspect-ratio:16/9;border:0;background:#102029}
+#dungeon-catalog .codex-skill-preview p{font-size:.83em;margin:.28em 0;color:#cfd9cf}
+#dungeon-catalog .codex-skill-controls{display:flex;gap:.4em;margin-top:.25em}
+#dungeon-catalog .codex-skill-controls button{border-color:#64736d}
+@media(max-width:600px){#dungeon-catalog main{grid-template-columns:minmax(88px,29%) minmax(0,1fr)}#dungeon-catalog article{padding:.6em}#dungeon-catalog .codex-skill-grid{display:flex;flex-direction:column}#dungeon-catalog .codex-skill-choices{max-height:18vh}#dungeon-catalog nav{flex-wrap:wrap}#dungeon-catalog header{gap:.3em}}
+#dungeon-catalog .codex-skill-preview [role=status]{min-height:1.3em;font-variant-numeric:tabular-nums}

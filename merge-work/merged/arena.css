@@ -1,0 +1,218 @@
+#bell-arena[hidden] { display:none }
+body.bell-open #rotate { display:none }
+#bell-arena {
+  position:fixed; inset:0; z-index:40; overflow:auto; overscroll-behavior:contain;
+  background:radial-gradient(ellipse at 46% -30%,#34433e 0%,#192528 54%,#10191d 100%);
+  color:#f2e7d2; text-align:left;
+  font:14px/1.35 "Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --bell-brass:#d9af76; --bell-dim:#c4beab; --bell-line:#4f5c55;
+  --bell-deep:#101d21; --bell-ink:#17262a; --bell-slab:#203034;
+}
+#bell-arena, #bell-arena * { box-sizing:border-box }
+.bell-shell { max-width:1176px; margin:0 auto; padding:16px 22px 14px }
+.bell-header { min-height:59px; display:flex; align-items:center; gap:16px; border-bottom:1px solid #867457; }
+.bell-brand { display:flex; align-items:center; gap:11px; min-width:0; }
+.bell-brand h1 { margin:0; font:bold clamp(24px,3.7vw,39px)/1 "Songti SC",SimSun,serif; color:#f0cb92; white-space:nowrap; text-shadow:0 2px #29251c; }
+.bell-emblem {
+  flex:0 0 32px; height:34px; background:linear-gradient(145deg,#e1ba7c,#a07547);
+  clip-path:polygon(43% 0,57% 0,57% 14%,72% 14%,72% 25%,80% 25%,80% 63%,89% 63%,89% 74%,100% 74%,100% 84%,0 84%,0 74%,11% 74%,11% 63%,20% 63%,20% 25%,28% 25%,28% 14%,43% 14%,43% 0,43% 84%,43% 100%,57% 100%,57% 84%,43% 84%);
+  filter:drop-shadow(0 2px 0 #292015);
+}
+.bell-wallet {
+  display:flex; margin:0 0 0 auto; gap:0; padding:4px 0;
+  background:#121e21a8; border-block:1px solid #5d5647; min-width:0;
+}
+.bell-wallet > div { display:flex; gap:6px; align-items:center; padding:4px 12px; white-space:nowrap }
+.bell-wallet > div+div { border-left:1px solid #464b43 }
+.bell-wallet dt { color:var(--bell-dim); font-size:12px }
+.bell-wallet dd { margin:0; color:#f3ce93; font-weight:800; font-variant-numeric:tabular-nums }
+#bell-day { color:var(--bell-dim); font-size:13px; font-weight:600 }
+#bell-arena button {
+  min-height:44px; padding:6px 12px; border:1px solid #6a634e; border-radius:2px;
+  color:inherit; background:#263336; font:inherit; font-weight:700; cursor:pointer;
+  touch-action:manipulation; box-shadow:inset 0 1px #dae7cc13,inset 0 -2px #0a131971;
+}
+#bell-arena button:hover:not(:disabled) { border-color:#d1aa75 }
+#bell-arena button:focus-visible { outline:2px solid #ffdfab; outline-offset:-3px }
+#bell-arena button[hidden] { display:none }
+#bell-arena button:disabled { opacity:.54; cursor:default }
+#bell-arena button[aria-pressed=true] { background:#40392c; border-color:#c39c66 }
+#bell-arena .bell-primary { background:#dfb983; color:#201a12; border-color:#f0d2a4; box-shadow:inset 0 1px #fff8d861,inset 0 -2px #8762426b }
+#bell-arena #bell-leave, #bell-arena #bell-sound { flex:none; min-height:38px; background:#172629 }
+#bell-arena #bell-sound[aria-pressed=true] { color:#f5d79d; border-color:#977b53; }
+#bell-arena #bell-sound[aria-pressed=false] { color:#c8c5b7; }
+@media (max-width:479px) {
+  #bell-arena #bell-sound, #bell-arena #bell-leave { min-height:36px; padding-inline:8px; }
+}
+.bell-cards {
+  display:grid; grid-template-columns:repeat(5,minmax(118px,1fr)); gap:5px;
+  padding:4px 0; margin:7px 0; overflow-x:auto; scrollbar-width:thin; scrollbar-color:#705c45 transparent;
+}
+#bell-arena .bell-cards button {
+  min-width:0; display:flex; align-items:center; justify-content:space-between; gap:4px;
+  text-align:left; background:#19272b; border-color:#40544f; padding-inline:9px;
+  white-space:nowrap; position:relative;
+}
+#bell-arena .bell-cards button[aria-pressed=true] {
+  background:#40392d; border-color:#8c7554;
+  box-shadow:inset 0 3px #d2a56c,inset 0 -2px #211c16;
+}
+.bell-cards small { color:#bebba9; font-size:11px; font-weight:400 }
+.bell-cards button[data-status="已结算"] small { color:#9bc2ad }
+.bell-content {
+  display:grid; grid-template-columns:minmax(0,1.58fr) minmax(275px,1fr); gap:10px;
+  align-items:stretch;
+}
+.bell-left { min-width:0; display:grid; grid-template-rows:minmax(0,1fr) auto; gap:3px }
+.bell-ring {
+  position:relative; min-width:0; display:grid; grid-template-rows:auto minmax(0,1fr);
+  border:1px solid #867253; background:#102025;
+  box-shadow:0 2px 0 #0b1518,inset 0 0 0 1px #675434;
+}
+.bell-broadcast {
+  display:grid; grid-template-columns:auto minmax(20px,1fr) auto; align-items:center; gap:12px;
+  min-height:35px; padding:4px 10px; background:#17282b; border-bottom:1px solid #675a46;
+}
+.bell-phase { color:#ead9ba; font-weight:750; white-space:nowrap }
+.bell-clock { color:#f6d8a9; font-variant-numeric:tabular-nums; font-weight:750; white-space:nowrap; }
+#bell-timeline { width:100%; height:4px; }
+#bell-timeline,.bell-live progress { appearance:none; border:0; background:#0b191c; }
+#bell-timeline::-webkit-progress-bar,.bell-live progress::-webkit-progress-bar { background:#0b191c; }
+#bell-timeline::-webkit-progress-value { background:#bd8f5f; }
+#bell-scrub { width:100%; margin:0; min-width:0; height:27px; accent-color:#e3b67c; cursor:ew-resize; }
+#bell-scrub:focus-visible { outline:2px solid #fbdaaa; outline-offset:1px; }
+#bell-scrub[hidden],#bell-timeline[hidden] { display:none; }
+.bell-control .bell-phase { color:#ffdda3; }
+.bell-control .bell-broadcast { border-bottom-color:#d1a064; background:#39332a; }
+.bell-stage { min-width:0; min-height:0; display:grid; place-items:center; background:#0f1d21; }
+.bell-stage canvas {
+  display:block; width:100%; height:auto; margin:0; position:static; transform:none;
+  image-rendering:pixelated; touch-action:auto;
+}
+.bell-commentary {
+  display:grid; grid-template-columns:8px 1fr; align-items:center; gap:9px;
+  min-height:41px; padding:5px 9px; color:#e5d2aa; border:1px solid #424e48; background:#213032;
+}
+.bell-signal { width:7px; height:7px; background:#ac8d5f; transform:rotate(45deg); }
+.bell-control .bell-signal { background:#ffcf75; }
+.bell-feed { min-width:0; }
+.bell-desk {
+  min-width:0; min-height:0; display:grid; grid-template-rows:auto 1fr auto;
+  border:1px solid #59655a; border-top:3px solid #9d835c;
+  background:radial-gradient(ellipse at 0 15%,#8b755b35,transparent 74%),#223136;
+  box-shadow:inset 0 1px #9cacaa24,inset 0 -2px #101719;
+}
+.bell-desk-header { padding:11px 12px 7px; border-bottom:1px solid #536056; }
+.bell-desk h2 { margin:0; font-size:22px; line-height:1.25; color:#f4d2a3; overflow-wrap:anywhere }
+#bell-status { margin:5px 0 0; color:#e6d4b8; font-size:13px; }
+.bell-desk-center { overflow:auto; min-height:0; min-width:0; padding:8px 11px; align-content:start; scrollbar-width:thin; scrollbar-color:#77664d transparent; }
+#bell-fighters { display:grid; gap:4px; }
+.bell-dossier,.bell-live {
+  min-width:0; display:grid; grid-template-columns:38px minmax(0,1fr); gap:7px; align-items:center;
+  border-left:2px solid var(--team); padding:3px 6px; background:#121f24ab;
+}
+.bell-dossier-head { display:flex; align-items:baseline; justify-content:space-between; gap:5px; min-width:0; }
+.bell-dossier-head strong { color:var(--team); font-size:14px; overflow-wrap:anywhere; }
+.bell-dossier-head span,.bell-dossier small { color:#d7cbb6; font-size:12px; }
+.bell-dossier-head span { flex:none; }
+.bell-dossier small { display:block; margin-top:2px; }
+.bell-dossier-info,.bell-live-info { min-width:0; }
+.bell-fighter-action { display:block; margin-top:2px; min-height:1.15em; color:#e5cf9e; font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bell-repertoire { margin-top:3px; color:#d8c4a1; font-size:11px; }
+.bell-repertoire summary { cursor:pointer; width:fit-content; min-height:20px; padding:2px 4px 1px 0; }
+.bell-repertoire summary:focus-visible { outline:1px solid #ffc988; outline-offset:2px; }
+.bell-repertoire ul { margin:4px 0 2px; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:3px; }
+.bell-repertoire li { padding:2px 5px; border:1px solid #7b71554d; color:#f2e0bd; background:#34403c; }
+@media (max-width:479px) {
+  #bell-arena .bell-cards { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #bell-arena .bell-cards button { min-height:42px; }
+}
+.bell-portrait { position:relative; width:36px; height:36px; border:1px solid #5c6254; background:#18282a; }
+.bell-portrait canvas { display:block; width:34px; height:34px; margin:0; image-rendering:pixelated; position:static; transform:none; }
+.bell-portrait span { position:absolute; right:-2px; bottom:-2px; font:bold 10px/1.1 system-ui; padding:2px 3px; background:#172125; color:#ffdcaa; border:1px solid #70614d; }
+.bell-live progress { display:block; width:100%; height:6px; margin-top:4px; }
+.bell-live progress::-webkit-progress-value { background:var(--team); }
+#bell-scores {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 6px;
+  padding-bottom:6px; margin-bottom:6px; border-bottom:1px solid #42514d;
+}
+#bell-scores[hidden] { display:none }
+#bell-scores div { min-width:0; display:grid; gap:1px; padding:3px 6px; border-left:2px solid var(--team); background:#16272c; }
+#bell-scores strong { color:var(--team); font-size:12px; overflow-wrap:anywhere; }
+#bell-scores span { font-size:12px; color:#dbd2c2; font-variant-numeric:tabular-nums; }
+.bell-standings { list-style:none; padding:0; margin:0; display:grid; gap:4px }
+.bell-standings li {
+  display:flex; align-items:baseline; justify-content:space-between; gap:7px; padding:9px 8px;
+  border-left:2px solid var(--team); background:#16262b;
+}
+.bell-standings li strong { color:var(--team); overflow-wrap:anywhere; }
+.bell-standings li span { flex:none; color:#e6d8bf; font-size:12px; text-align:right; }
+.bell-standings .bell-winner { background:#3b382e; border-top:1px solid #6a5b46; }
+.bell-result .bell-desk-header { background:linear-gradient(105deg,#7f684237,transparent); }
+.bell-result .bell-desk h2 { font-size:clamp(19px,2.7vw,30px); }
+#bell-actions {
+  display:flex; flex-wrap:wrap; gap:5px; padding:7px 9px;
+  border-top:1px solid #5c6151; background:#17282c;
+}
+#bell-actions .bell-start { flex:1 1 105px; }
+.bell-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); flex:1 0 100%; gap:5px; }
+#bell-arena .bell-choice {
+  min-width:0; padding-inline:7px; border-bottom:2px solid var(--team); overflow-wrap:anywhere;
+}
+.bell-playing #bell-actions { justify-content:space-between; align-items:center; }
+.bell-speeds,.bell-skip { display:flex; gap:4px; }
+#bell-arena .bell-speeds button { min-width:42px; padding-inline:6px; }
+@media (min-width:620px) and (max-height:480px) and (orientation:landscape) {
+  .bell-shell { padding:4px 8px 7px; max-width:min(100%,calc(100dvh * 2.6)); }
+  .bell-header { min-height:40px; gap:7px; }
+  .bell-brand { gap:6px; }
+  .bell-brand h1 { font-size:24px; }
+  .bell-emblem { flex-basis:20px; height:22px; }
+  .bell-wallet { padding:0; }
+  .bell-wallet > div { padding:3px 6px; font-size:12px; gap:4px; }
+  .bell-wallet dt,#bell-day { font-size:11px; }
+  #bell-arena #bell-leave { min-height:36px; padding-inline:8px; }
+  .bell-cards { margin:3px 0; padding:2px 0; gap:3px; grid-template-columns:repeat(5,minmax(98px,1fr)); }
+  #bell-arena .bell-cards button { min-height:39px; padding-inline:5px; font-size:13px; }
+  .bell-cards small { font-size:10px; }
+  .bell-content { height:calc(100dvh - 101px); min-height:226px; gap:6px; grid-template-columns:minmax(0,1.38fr) minmax(255px,1fr); }
+  .bell-broadcast { min-height:28px; padding:3px 7px; font-size:12px; gap:7px; }
+  .bell-stage { overflow:hidden; position:relative; }
+  .bell-stage canvas { height:100%; width:100%; object-fit:contain; position:absolute; inset:0; }
+  .bell-commentary { min-height:33px; padding:3px 6px; font-size:11px; }
+  .bell-desk-header { padding:5px 7px 4px; }
+  .bell-desk h2 { font-size:17px; }
+  #bell-status { font-size:12px; margin-top:2px; }
+  .bell-desk-center { padding:4px 6px; }
+  #bell-fighters { gap:3px; }
+  .bell-dossier,.bell-live { grid-template-columns:27px minmax(0,1fr); gap:4px; padding:2px 4px; }
+  .bell-portrait { width:26px; height:26px; }
+  .bell-portrait canvas { width:24px; height:24px; }
+  .bell-dossier-head strong { font-size:13px; }
+  .bell-dossier-head span,.bell-dossier small { font-size:11px; }
+  .bell-dossier small { margin-top:0; line-height:1.16; }
+  #bell-scores { gap:3px 5px; padding-bottom:4px; margin-bottom:3px; }
+  #bell-scores div { grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:3px; padding:3px; }
+  #bell-scores strong,#bell-scores span { font-size:11px; }
+  #bell-scores strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  #bell-actions { padding:4px 6px; gap:4px; }
+  #bell-actions .bell-start { flex-basis:95px; }
+  .bell-choices:has(button:nth-child(3)) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  #bell-arena #bell-actions button { min-height:44px; font-size:12px; padding-inline:7px; }
+  #bell-arena .bell-speeds button { min-width:36px; }
+  .bell-standings li { padding:5px; }
+}
+@media (max-width:619px) {
+  .bell-shell { padding:6px 8px 10px; }
+  .bell-header { flex-wrap:wrap; gap:6px; padding-bottom:5px; }
+  .bell-brand { gap:6px; }
+  .bell-emblem { flex-basis:20px; height:22px; }
+  .bell-wallet > div { padding:2px 5px; font-size:12px; }
+  .bell-wallet dt,#bell-day { font-size:11px; }
+  .bell-cards { grid-template-columns:repeat(5,minmax(75px,1fr)); margin:2px 0 5px; gap:4px; }
+  #bell-arena .bell-cards button { flex-direction:column; align-items:flex-start; justify-content:center; padding-inline:5px; font-size:12px; }
+  .bell-content { grid-template-columns:minmax(0,1fr); gap:6px; }
+  .bell-commentary { min-height:34px; padding:4px 7px; font-size:12px; }
+  .bell-desk-header { padding:7px 9px; }
+  .bell-desk-center { padding:6px 8px; }
+}

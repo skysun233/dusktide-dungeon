@@ -1,0 +1,12 @@
+# Insert these routes inside the existing HTTPS :8084 site. Keep its TLS configuration.
+# Replace the example MQTT upstream if the running broker uses a different port.
+@dungeon_mqtt path /mqtt /healthz
+handle @dungeon_mqtt {
+    reverse_proxy 127.0.0.1:8083
+}
+handle {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8780 {
+        header_up X-Dungeon-Client-IP {remote_host}
+    }
+}

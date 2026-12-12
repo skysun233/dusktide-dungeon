@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><script>'use strict';
+window.__codexPreview=true;
+window.adventureHidden=true;
+const codexInitialStore=Object.create(null);
+Object.defineProperties(codexInitialStore,{
+  getItem:{value:key=>codexInitialStore[key]??null},
+  setItem:{value:(key,value)=>{codexInitialStore[key]=String(value);}},
+  removeItem:{value:key=>{delete codexInitialStore[key];}},
+});
+Object.defineProperty(window,'localStorage',{value:codexInitialStore});
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>暮潮地穴 · Dusktide Dungeon</title>
+<style>
+  html,body{margin:0;padding:0;background:#0b0d12;height:100%;overflow:hidden;}
+  body{display:flex;align-items:center;justify-content:center;}
+  #cv{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;
+      background:#0b0d12;outline:none;cursor:crosshair;}
+  *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  /* 竖屏提示:仅触摸设备(手机/平板)竖屏时盖住游戏,提示旋转到横屏 */
+  #rotate{display:none;}
+  @media (orientation:portrait) and (pointer:coarse){
+    #cv{display:none !important;}
+    #rotate{
+      display:flex;position:fixed;inset:0;z-index:9999;
+      flex-direction:column;align-items:center;justify-content:center;gap:26px;
+      background:#0b0d12;color:#ffd86b;text-align:center;
+      font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    }
+    #rotate .phone{
+      width:58px;height:100px;border:4px solid #ffd86b;border-radius:14px;
+      box-sizing:border-box;position:relative;animation:pk-rot 1.9s ease-in-out infinite;
+    }
+    #rotate .phone::after{
+      content:'';position:absolute;left:50%;bottom:8px;transform:translateX(-50%);
+      width:20px;height:3px;background:#ffd86b;border-radius:2px;
+    }
+    #rotate .t1{font-size:21px;font-weight:bold;letter-spacing:3px;}
+    #rotate .t2{font-size:12px;color:#8a7a4a;letter-spacing:2px;}
+    @keyframes pk-rot{0%,38%{transform:rotate(0);}62%,100%{transform:rotate(-90deg);}}
+  }
+</style>
+<link rel="manifest" href="manifest.webmanifest?v=2.1.1">
+<link rel="icon" type="image/x-icon" href="icons/favicon.ico?v=2.1.1">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png?v=2.1.1">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=2.1.1">
+<meta name="theme-color" content="#0c1830">
+<link rel="stylesheet" href="standalone.css">
+<link rel="stylesheet" href="qinyin-cg.css?v=dream-impact-cg">
+<script src="standalone.js"></script>
+<link rel="stylesheet" href="dungeon-catalog.css">
+<link rel="stylesheet" href="arena.css">
+</head>
+<body>
+<section id="bell-arena" hidden aria-labelledby="bell-title">
+  <div class="bell-shell">
+    <header class="bell-header">
+      <div class="bell-brand">
+        <span class="bell-emblem" aria-hidden="true"></span>
+        <h1 id="bell-title">沉钟斗技场</h1>
+      </div>
+      <dl class="bell-wallet">
+        <div class="bell-date"><dt>赛程</dt><dd id="bell-day"></dd></div>
+        <div><dt>预测签</dt><dd id="bell-slips"></dd></div>
+        <div><dt>金币</dt><dd id="bell-gold"></dd></div>
+      </dl>
+      <button type="button" id="bell-sound" aria-pressed="true">音效</button>
+      <button type="button" id="bell-leave">回大厅</button>
+    </header>
+    <nav id="bell-cards" class="bell-cards" aria-label="竞技场赛程"></nav>
+    <div class="bell-content">
+      <div class="bell-left">
+        <div class="bell-ring">
+          <div class="bell-broadcast">
+            <span id="bell-phase" class="bell-phase"></span>
+            <progress id="bell-timeline" max="44" value="0" aria-label="赛程时间"></progress>
+            <input id="bell-scrub" type="range" min="0" max="44" step=".05" value="0" hidden aria-label="拖动回放时间">
+            <span id="bell-clock" class="bell-clock"></span>
+          </div>
+          <div class="bell-stage">
+            <canvas id="bell-ring" width="540" height="330" aria-label="斗技场战斗画面"></canvas>
+          </div>
+        </div>
+        <div class="bell-commentary">
+          <span class="bell-signal" aria-hidden="true"></span>
+          <div class="bell-feed" id="bell-feed"></div>
+        </div>
+      </div>
+      <aside class="bell-desk" aria-label="战术台">
+        <div class="bell-desk-header">
+          <h2 id="bell-match"></h2>
+          <p id="bell-status" role="status"></p>
+        </div>
+        <div class="bell-desk-center">
+          <div id="bell-scores" hidden aria-label="实时判分"></div>
+          <div id="bell-fighters"></div>
+        </div>
+        <div id="bell-actions"></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<canvas id="cv" width="960" height="540"></canvas>
+<div id="rotate">
+  <div class="phone"></div>
+  <div class="t1">请横屏游玩</div>
+  <div class="t2">ROTATE TO LANDSCAPE</div>
+</div>
+<script src="js/core.js?v=2.1.10"></script>
+<script src="js/pixel-art.js?v=2.1.9"></script>
+<script src="js/mobile-controls.js?v=1.5.5"></script>
+<script src="js/display.js?v=20261109"></script>
+<script src="js/atlas-renderer.js?v=2.1.9"></script>
+<script src="js/element-reactions.js?v=2.1.6"></script>
+<script src="js/mage-motion.js?v=2.1.11"></script>
+<script src="js/combat-status.js?v=2.1.6"></script><script src="js/element-rooms.js?v=2.1.6"></script><script src="js/engine.js?v=2.1.12"></script>
+<script src="js/biome-hazards.js?v=2.1.6"></script>
+<script src="js/dungeon.js?v=2.1.9"></script>
+<script src="js/abyss-contracts.js?v=2.1.0"></script>
+<script src="js/content_weapons.js?v=2.1.12"></script>
+<script src="js/weapon-atropos.js?v=atropos-peak50"></script>
+<script src="js/weapon-dream-staff.js?v=2.1.1"></script>
+<script src="js/weapon-crimson-scythe.js?v=1.5.6"></script>
+<script src="js/weapon-cat-paw.js?v=2.1.4"></script>
+<script src="js/weapon-lanyu-whalesong-visuals.js?v=2.1.4"></script>
+<script src="js/weapon-lanyu-whalesong.js?v=2.1.4"></script>
+<script src="js/weapon-spring-parasol.js?v=2.1.12"></script>
+<script src="js/yubai-art.js?v=yubai-1"></script>
+<script src="js/yubai-weapon.js?v=1.5.5"></script>
+<script src="js/yubai-companion.js?v=yubai-1"></script>
+<script src="js/content_enemies.js"></script>
+<script src="js/content_heroes.js?v=2.1.10"></script>
+<script src="js/whale-skin.js?v=10"></script>
+<script src="js/skin-registry.js?v=2.1.10"></script>
+<script src="js/content_bosses.js?v=qinyin-encore"></script>
+<script src="js/boss-visual-polish.js?v=2.1.9"></script>
+<script src="js/boss-facing-data.js"></script>
+<script src="js/boss-facing.js?v=2.1.9"></script>
+<script src="js/xc-sprites.js?v=four-boss-1"></script>
+<script src="js/xc-tactics.js?v=four-boss-1"></script>
+<script src="js/xc-combat-director.js?v=four-boss-1"></script>
+<script src="js/xc-hit.js?v=four-boss-1"></script>
+<script src="js/xc-skill-visuals.js?v=four-boss-1"></script>
+<script src="js/xc-star-combos.js?v=four-boss-1"></script>
+<script src="js/xc-bookcraft-fx.js?v=four-boss-1"></script>
+<script src="js/xc-hidden-combos.js?v=four-boss-1"></script>
+<script src="js/xc-signatures.js?v=four-boss-1"></script>
+<script src="js/xc-finale.js?v=four-boss-1"></script>
+<script src="js/xc-echo-controller.js?v=four-boss-1"></script>
+<script src="js/xc-encounter.js?v=xingchen-hotfix-1"></script>
+<script src="js/meng-encounter.js?v=four-boss-1"></script>
+<script src="js/meng-expansion.js?v=four-boss-1"></script>
+<script src="js/meng-geometry.js?v=four-boss-1"></script>
+<script src="js/meng-signatures.js?v=four-boss-1"></script>
+<script src="js/meng-visuals.js?v=four-boss-1"></script>
+<script src="js/meng-mechanics-visuals.js?v=four-boss-1"></script>
+<script src="js/sy-boss.js?v=four-boss-1"></script>
+<script src="js/lunordia-domain.js?v=four-boss-1"></script>
+<script src="js/lunar-reflection.js?v=four-boss-1"></script>
+<script src="js/lunar-encounter.js?v=yubai-1"></script>
+<script src="js/lunar-visuals.js?v=four-boss-1"></script>
+<script src="js/suzu-boss.js"></script>
+<script src="js/suzu-visuals.js?v=2.1.9"></script>
+<script src="js/wunai-boss.js"></script>
+<script src="js/wunai-visuals.js?v=2.1.9"></script>
+<script src="js/lanyu-boss.js"></script>
+<script src="js/lanyu-visuals.js?v=2.1.9"></script>
+<script src="js/boss-challenge.js?v=1.5.4"></script>
+<script src="js/content_buffs.js?v=2.1.6"></script>
+<script src="js/content_music.js"></script>
+<script src="js/floor-services.js?v=2.1.9"></script>
+<script src="js/terrain-art.js?v=2.1.9"></script>
+<script src="js/pixel-world.js?v=2.1.9"></script>
+<script src="js/meta.js?v=1.5.4"></script>
+<script src="js/upgrades.js?v=skill-ten-forge-six-20261110"></script>
+<script src="js/party-boss-view.js?v=auto40-moon"></script>
+<script src="js/moon-ascension.js?v=2.1.5"></script>
+<script src="js/net.js?v=heroes-boss-shield-1"></script>
+<script src="js/auto-policy.js"></script><script src="js/adventure-controls.js"></script>
+<script src="js/trial-art.js"></script><script src="js/expedition.js?v=2.1.6"></script><script src="js/trial-weapon-art.js"></script><script src="js/arsenal.js?v=2.1.12"></script><script src="js/trial-effects.js"></script><script src="js/blade-pressure.js"></script><script src="js/trial-skills.js"></script><script src="js/trial-guide.js"></script><script src="js/native-boss-guide.js"></script><script src="js/weapon-guide.js?v=2.1.12"></script><script src="js/dungeon-catalog.js"></script>
+<script src="js/challenge.js"></script><script src="js/arena-save.js"></script><script src="js/main.js?v=2.1.12"></script>
+<script src="js/host-api.js?v=atropos-rebalance"></script>
+<script src="js/qinyin-cg.js?v=1.5.4"></script>
+<script>
+/* 手机:首次触摸时尝试进入全屏并锁定横屏(Android/PWA 生效;iOS 不支持则静默,靠上方竖屏提示兜底) */
+(function () {
+  var tried = false;
+  function lockLandscape() {
+    var so = screen.orientation;
+    if (!so || !so.lock) return;   // iOS Safari 等无 orientation.lock:跳过,用竖屏提示引导手动旋转
+    var lock = function () { try { so.lock('landscape')['catch'](function () {}); } catch (e) {} };
+    if (document.fullscreenElement || document.webkitFullscreenElement) { lock(); return; }
+    var el = document.documentElement, rf = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (rf) { try { var p = rf.call(el); if (p && p.then) p.then(lock)['catch'](lock); else lock(); } catch (e) { lock(); } }
+    else lock();
+  }
+  function onFirstTouch() { if (tried) return; tried = true; lockLandscape(); }
+  addEventListener('touchend', onFirstTouch, { passive: true });
+})();
+</script>
+<script src="js/arena-skills.js"></script>
+<script src="js/arena-skill-casts.js"></script>
+<script src="js/arena-native.js"></script>
+<script src="js/arena-effects.js"></script>
+<script src="js/arena-combat.js"></script>
+<script src="js/arena-monsters.js"></script>
+<script src="js/arena-view.js?v=2.1.9"></script>
+<script src="js/arena.js"></script>
+<script src="js/codex-skill-index.js"></script>
+<script src="js/hidden-boss-codex.js"></script>
+<script src="js/codex-native-player.js"></script></body>
+</html>

@@ -1,0 +1,29 @@
+.qinyin-cg-entry, .qinyin-cg { color: #eee4d6; font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; }
+.qinyin-cg-entry {
+  position: fixed; right: 16px; bottom: 14px; z-index: 35;
+  padding: 7px 11px; background: #292037; border: 1px solid #927b6c; border-radius: 5px;
+  font-size: 13px; cursor: pointer;
+}
+.qinyin-cg {
+  width: min(1040px, calc(100% - 32px)); max-height: calc(100% - 28px);
+  box-sizing: border-box; color-scheme: dark; overflow: auto; padding: 16px;
+  background: #181421; border: 1px solid #776780; border-radius: 9px; box-shadow: 0 12px 48px #000a;
+}
+.qinyin-cg::backdrop { background: #08060cc9; }
+.qinyin-cg header, .qinyin-cg footer { display: flex; align-items: center; gap: 16px; }
+.qinyin-cg header { justify-content: space-between; margin-bottom: 10px; }
+.qinyin-cg footer { justify-content: center; margin-top: 10px; }
+.qinyin-cg h1 { margin: 0; font-size: 21px; }
+.qinyin-cg img, .qinyin-cg video {
+  display: block; width: 100%; height: min(69vh, 660px); object-fit: contain;
+  background: #0e0b13; border-radius: 5px;
+}
+.qinyin-cg [data-pages] { display: flex; align-items: center; gap: 12px; }
+.qinyin-cg [hidden] { display: none; }
+.qinyin-cg button {
+  color: #eee4d6; background: #362943; border: 1px solid #927b80;
+  padding: 5px 10px; border-radius: 5px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.qinyin-cg button:disabled { opacity: .52; cursor: default; }
+.qinyin-cg button:hover:enabled, .qinyin-cg-entry:hover { filter: brightness(1.16); }
+.qinyin-cg button:focus-visible, .qinyin-cg-entry:focus-visible { outline: 2px solid #ffe0a5; outline-offset: 2px; }

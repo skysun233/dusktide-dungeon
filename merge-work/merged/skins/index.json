@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "heroId": "h_knight",
+  "skins": [
+    {
+      "id": "whale-knit",
+      "heroId": "h_knight",
+      "name": "鲸梦·奶油针织",
+      "atlas": "assets/characters/h_knight/whale-knit/atlas.png",
+      "atlasJson": "assets/characters/h_knight/whale-knit/atlas.json",
+      "portrait": "assets/characters/h_knight/whale-knit/portrait.png",
+      "cleanSprite": "assets/characters/h_knight/whale-knit/clean/front.png",
+      "scale": 0.2,
+      "displayHeight": 22,
+      "pivot": {
+        "x": 64,
+        "y": 116
+      },
+      "frameW": 128,
+      "frameH": 128,
+      "palette": [
+        "#43477e",
+        "#858bd0",
+        "#f7eceb"
+      ],
+      "derivedProcedurally": true
+    },
+    {
+      "id": "whale-snow",
+      "heroId": "h_knight",
+      "name": "鲸梦·雪绒斗篷",
+      "atlas": "assets/characters/h_knight/whale-snow/atlas.png",
+      "atlasJson": "assets/characters/h_knight/whale-snow/atlas.json",
+      "portrait": "assets/characters/h_knight/whale-snow/portrait.png",
+      "cleanSprite": "assets/characters/h_knight/whale-snow/clean/front.png",
+      "scale": 0.2,
+      "displayHeight": 22,
+      "pivot": {
+        "x": 64,
+        "y": 116
+      },
+      "frameW": 128,
+      "frameH": 128,
+      "palette": [
+        "#373d76",
+        "#899cdb",
+        "#fbf7ff"
+      ],
+      "derivedProcedurally": true
+    },
+    {
+      "id": "whale-diner",
+      "heroId": "h_knight",
+      "name": "鲸梦·红莓餐厅",
+      "atlas": "assets/characters/h_knight/whale-diner/atlas.png",
+      "atlasJson": "assets/characters/h_knight/whale-diner/atlas.json",
+      "portrait": "assets/characters/h_knight/whale-diner/portrait.png",
+      "cleanSprite": "assets/characters/h_knight/whale-diner/clean/front.png",
+      "scale": 0.2,
+      "displayHeight": 22,
+      "pivot": {
+        "x": 64,
+        "y": 116
+      },
+      "frameW": 128,
+      "frameH": 128,
+      "palette": [
+        "#c93439",
+        "#48569c",
+        "#fff0dc"
+      ],
+      "derivedProcedurally": true
+    },
+    {
+      "id": "whale-hood",
+      "heroId": "h_knight",
+      "name": "鲸梦·暖冬鲸帽",
+      "atlas": "assets/characters/h_knight/whale-hood/atlas.png",
+      "atlasJson": "assets/characters/h_knight/whale-hood/atlas.json",
+      "portrait": "assets/characters/h_knight/whale-hood/portrait.png",
+      "cleanSprite": "assets/characters/h_knight/whale-hood/clean/front.png",
+      "scale": 0.2,
+      "displayHeight": 22,
+      "pivot": {
+        "x": 64,
+        "y": 116
+      },
+      "frameW": 128,
+      "frameH": 128,
+      "palette": [
+        "#424b8f",
+        "#7a89cf",
+        "#f7f0fa"
+      ],
+      "derivedProcedurally": true
+    },
+    {
+      "id": "whale-maid",
+      "heroId": "h_knight",
+      "name": "鲸梦·蓝铃女仆",
+      "atlas": "assets/characters/h_knight/whale-maid/atlas.png",
+      "atlasJson": "assets/characters/h_knight/whale-maid/atlas.json",
+      "portrait": "assets/characters/h_knight/whale-maid/portrait.png",
+      "cleanSprite": "assets/characters/h_knight/whale-maid/clean/front.png",
+      "scale": 0.2,
+      "displayHeight": 22,
+      "pivot": {
+        "x": 64,
+        "y": 116
+      },
+      "frameW": 128,
+      "frameH": 128,
+      "palette": [
+        "#2f335d",
+        "#576cb0",
+        "#f3f0e9"
+      ],
+      "derivedProcedurally": true
+    }
+  ],
+  "assetRoot": "assets/characters/h_knight",
+  "installMapping": {
+    "from": "skin-assets/skins/{id}/",
+    "to": "assets/characters/h_knight/{id}/"
+  },
+  "previewOnly": "skin-assets/previews/",
+  "sourceProvenance": "skin-assets/sources/"
+}
