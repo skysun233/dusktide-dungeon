@@ -1,8 +1,8 @@
-# 鲸巢地穴宿主接入接口 v1
+# 暮潮地穴宿主接入接口 v1
 
 ## 文件与许可
 
-将完整游戏目录部署在宿主自己的静态目录，入口为 `index.html`，所有素材用相对路径。页面不依赖鲸巢账号、服务器或 `/api`。游戏内不再创建“关于/许可”按钮、悬浮层或跳转。分发时保留目录里的 `LICENSE`、`ATTRIBUTION.md`、`ASSET-NOTES.md`，代码许可不等同于用户提供原画的分发授权。
+将完整游戏目录部署在宿主自己的静态目录，入口为 `index.html`，所有素材用相对路径。页面不依赖暮潮账号、服务器或 `/api`。游戏内不再创建“关于/许可”按钮、悬浮层或跳转。分发时保留目录里的 `LICENSE`、`ATTRIBUTION.md`、`ASSET-NOTES.md`，代码许可不等同于用户提供原画的分发授权。
 
 ## 同源 iframe
 
@@ -69,7 +69,7 @@ frame.contentWindow.postMessage({channel:'whale-dungeon',version:1,id:'pause-2',
 
 桥接层不支持任意 JS 执行、任意键名写存档、文件访问、跳层、强制解锁或导航。不要向不信任的宿主开放白名单。原生 Android/Electron 的本地 opaque/app 来源不启用跨源消息，使用同页 API。
 
-兼容旧鲸巢消息 `whale-pause`：只接受白名单内父窗口，直接暂停，不再模拟 P 键反复切换状态。需要保存时使用 `save()` 或新协议的 `save` 命令。
+兼容旧暮潮消息 `whale-pause`：只接受白名单内父窗口，直接暂停，不再模拟 P 键反复切换状态。需要保存时使用 `save()` 或新协议的 `save` 命令。
 
 ## 更新行为
 
