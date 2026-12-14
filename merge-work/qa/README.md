@@ -46,9 +46,11 @@ Windows 上想用系统 Edge：`node baseline-dump.cjs --browser msedge <输出�
 | `baseline-io.cjs` | 指纹读写，支持 `.json` 与 `.json.gz`（20MB 压到约 1MB） |
 | `check-repo.cjs` | 仓库自检：README 图片必须是仓库内相对路径且存在、署名文件两份副本逐字一致、根 LICENSE 与本体许可一致 |
 | `baseline-golden.json.gz` | 黄金基线（压缩存储，约 1MB） |
-
 ## CI
 
 `.github/workflows/verify.yml` 在每次 push 与 pull request 上自动跑：导指纹 → 与黄金基线比对 → 仓库自检 → 打包冒烟（网页与账号服务），并把本次指纹作为 artifact 上传，方便比对失败时排查。
+
+- 跑在官方 Playwright 容器 `mcr.microsoft.com/playwright:v1.56.1-noble` 里：浏览器与系统依赖预装，版本与 `package-lock.json` 里的 `playwright-core` 一致，不需要在 CI 里再下浏览器。
+- 每一步的命令输出都会同时写进 **Step Summary**（GitHub 上公开可见，不用登录就能看），失败时先看 Summary 再看注解。
 
 采集过程不碰线上服务：脚本拦截所有非 localhost 的 http(s) 请求并直接 abort。
