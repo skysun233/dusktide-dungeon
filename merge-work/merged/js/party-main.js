@@ -458,6 +458,8 @@ function update(dt) {
         }
         return;
       }
+      // 武器实验室接管这一帧:lab.tick 内部自己推进世界,返回 true 表示本帧不走常规 play 更新。
+      if (G.hero6LabTick && G.hero6LabTick(dt)) return;
       if (G.st?.moonMovie) { G.updateWorld(dt); return; }
       if (transition) {
         transition.t += dt;
@@ -1214,7 +1216,7 @@ function renderFacility() {
 function shopOverview(item) {
   if (!item) return null;
   const num = v => Number(Number(v || 0).toFixed(2)).toString();
-  const stars = d => '★'.repeat(G.clamp(Math.round(Number(d.rarity) || 1), 1, 6));
+  const stars = d => G.weaponStars ? G.weaponStars(d) : '★'.repeat(G.clamp(Math.round(Number(d.rarity) || 1), 1, 6));
   const rows = [];
   let def = item.def;
   if (item.type === 'buff') {
@@ -1281,7 +1283,7 @@ function drawShopOverview() {
   const hint = G.st && G.st.hint;
   if (scene !== 'play' || !hint || hint.sold || hint.dead) return;
   const rows = hint.kind === 'shop' ? shopOverview(hint.item) : hint.kind === 'wpn' && hint.def?.desc ? [
-    { text: hint.def.name + (hint.def.subtitle ? ' · ' + hint.def.subtitle : '') + '  ' + '★'.repeat(hint.def.rarity), bold: true, color: '#ffe9a8' },
+    { text: hint.def.name + (hint.def.subtitle ? ' · ' + hint.def.subtitle : '') + '  ' + (G.weaponStars ? G.weaponStars(hint.def) : '★'.repeat(hint.def.rarity)), bold: true, color: '#ffe9a8' },
     { text: G.weaponGuideOpening(hint.def), color: '#cfd9ee' },
     ...(hint.def.activeSkill ? [weaponSkillOverview(hint.def)] : []),
     ...(hint.def.holdSkill ? [weaponHoldOverview(hint.def)] : []),
@@ -1646,7 +1648,7 @@ function weaponAmmoState(w) {
   const status = reloadT > 0 ? '装填中' : loaded <= 0 && reserve <= 0 ? '空' : loaded < mag ? '低弹' : '满弹';
   return { finite: true, loaded, mag, reserve, reserveMax, reloadT, duration, pct: G.clamp(loaded / mag, 0, 1), status };
 }
-function weaponRarityText(w) { return '★'.repeat(Math.max(1, Number(w && w.def && w.def.rarity) || 1)); }
+function weaponRarityText(w) { const d = w && w.def; return G.weaponStars ? G.weaponStars(d) : '★'.repeat(Math.max(1, Number(d && d.rarity) || 1)); }
 function drawWeaponPlaque(p, w, x, y, width, height, mobile) {
   drawWoodPanel(cx, x, y, width, height);
   const s = weaponAmmoState(w), d = w.def || {};
@@ -2640,7 +2642,7 @@ function renderLobbyMage() {
     }
     if (weapon) {
       cx.fillStyle = '#ffd890'; cx.font = 'bold 16px "Microsoft YaHei", sans-serif';
-      cx.fillText(`已预留武器 · ${weapon.name}  ${'★'.repeat(weapon.rarity)}`, tx, y + 237);
+      cx.fillText(`已预留武器 · ${weapon.name}  ${G.weaponStars ? G.weaponStars(weapon) : '★'.repeat(weapon.rarity)}`, tx, y + 237);
       cx.fillStyle = '#bdb4cf'; cx.font = '14px "Microsoft YaHei", sans-serif';
       wrapText(weapon.desc || '', tx, y + 262, 426, 19, 2);
     } else {
@@ -3003,6 +3005,7 @@ function snapshotFloor(st) {
     weaponSkillCds: { ...p.weaponSkillCds },
     springWardCasts: p.springWardCasts,
     catPaw: G.catPaw.snapshot(p),
+    ...(G.hero6 ? { hero6: G.hero6.snapshot(p) } : {}),
     enemyStatuses: G.combatStatus.snapshot(p),
     crimsonScythe: p.crimsonRage || p.crimsonShield > 0
       ? { rage: p.crimsonRage, shield: p.crimsonShield, shieldT: p.crimsonShieldT } : undefined,
@@ -3140,6 +3143,7 @@ function restoreFloor(st, saved) {
     {x:activeRoom.px+activeRoom.pw/2,y:activeRoom.py+activeRoom.ph/2});
   G.crimsonScythe.restore(p, saved.crimsonScythe);
   G.catPaw.restore(p, saved.catPaw);
+  if (G.hero6) G.hero6.restore(p, saved.hero6);
   G.combatStatus.restore(p, saved.enemyStatuses);
   st._everHurt = !!saved.everHurt;
   return true;

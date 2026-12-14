@@ -66,4 +66,4 @@ Electron 的许可证与 Chromium 第三方声明保留在 Windows 便携目录�
 - **苏嫣兮**：同名隐藏 BOSS「苏嫣兮」（称号「折枝的记录者」，`js/sy-boss.js`）；六星武器「嫣兮·蝶栖」（`js/weapon-spring-parasol.js`）；独立试玩 v0.7.7。
 - **无奈**：同名 BOSS「无奈」（称号「最后一个离席的人」，`js/wunai-boss.js`）；六星武器「无奈·绯契」（`js/weapon-crimson-scythe.js`）。
 - **QI**：BOSS「猫又·铃」（称号「嘴上说不要的猫」，`js/suzu-boss.js`）；六星武器「猫爪」（`js/weapon-cat-paw.js`）。
-- **梦**：同名 BOSS「梦」（称号「灰海调律」，`js/meng-encounter.js`）；BOSS「蓝钰」（称号「潮书 · 未干的字」，`js/lanyu-boss.js`）；六星武器「梦喵·星环」（`js/weapon-dream-staff.js`）、六星武器「浪潮鲸歌」（`js/weapon-lanyu-whalesong.js`）；深渊诅咒与出征祝福（`js/abyss-contracts.js`）。
+- **梦**：同名 BOSS「梦」（称号「灰海调律」，`js/meng-encounter.js`）；BOSS「蓝钰」（称号「潮书 · 未干的字」，`js/lanyu-boss.js`）；六星武器「梦喵·星环」（`js/weapon-dream-staff.js`）、六星武器「浪潮鲸歌」（`js/weapon-lanyu-whalesong.js`）；5.5 星档八把武器与武器实验室（`js/weapon-hero6-common.js`、`js/weapon-hero6-visuals.js`、`js/weapon-hero6-lab.js` 与八个 `js/weapon-*.js` 武器文件）；深渊诅咒与出征祝福（`js/abyss-contracts.js`）。

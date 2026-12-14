@@ -2,6 +2,14 @@
 (() => {
   // Ground drops display the first paragraph alone. Keep the actionable distinction there.
   const opening = {
+    weld_bulwark:'盾冲之后，下一轮普攻的首次命中拦下目标附近最多两发普通敌弹。',
+    frost_pear_bell:'镇音之后，下一轮普攻的首次命中让目标减速30%，持续1.1秒。',
+    zero_hour_pistols:'滑步之后，下一轮普攻的首次命中额外贴一张加急单。',
+    gale_chatter_bow:'满蓄箭释放后，下一轮轻射的首次命中给目标20%减速，持续1秒。',
+    hive_workshop_rifle:'部署重蜂塔后，下一轮普攻的首次命中可指挥一座射程内的塔补射一次。',
+    pressure_chainsaw:'拉锯之后，下一轮普攻的首次命中让目标减速25%，持续0.8秒。',
+    discord_dragon_guitar:'强力和弦之后，下一轮普攻的首次命中为已带元素的目标补一种缺失元素。',
+    blazing_wok_ladle:'飞锅之后，下一轮普攻的首次命中给目标脚下补一块短时热油。',
     pistol:'对准一只小怪逐枪点射，边退边打。普攻无需补弹，另一把武器打空时可切回来收尾。',
     pistol_bean:'单点打一颗小弹，适合边横移边修正下一枪。没有弹匣负担，可把补给留给另一把枪。',
     revolver_pepper:'用单发重弹把追上来的小怪推远，等它重新进入准星再点下一枪。拐角处尤其容易接上第二发。',

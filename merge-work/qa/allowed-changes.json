@@ -4,7 +4,16 @@
     "reg.weapons.w_whaleoil_sprayer",
     "reg.weapons.w_tide_gong",
     "reg.weapons.w_whalefall_cannon",
+    "reg.weapons.w_weld_bulwark",
+    "reg.weapons.w_frost_pear_bell",
+    "reg.weapons.w_zero_hour_pistols",
+    "reg.weapons.w_gale_chatter_bow",
+    "reg.weapons.w_hive_workshop_rifle",
+    "reg.weapons.w_pressure_chainsaw",
+    "reg.weapons.w_discord_dragon_guitar",
+    "reg.weapons.w_blazing_wok_ladle",
     "validate.counts",
-    "dungeon.floors.*.item"
+    "dungeon.floors.*.item",
+    "dungeon.floors.*.def"
   ]
 }

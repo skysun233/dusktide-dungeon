@@ -87,7 +87,7 @@
     buyer.wellPurchases = nextCount;
     G.sfx('chest'); G.api.particles(it.x, it.y - 8, '#81dcff', 16, 50);
     const def = G.reg.weapons[id];
-    return { ok: true, id, price, message: '抽中 ' + def.name + ' · ' + '★'.repeat(def.rarity || 1) };
+    return { ok: true, id, price, message: '抽中 ' + def.name + ' · ' + (G.weaponStars ? G.weaponStars(def) : '★'.repeat(def.rarity || 1)) };
   };
   G.forgeHeldWeapon = (it, mode = 'standard', stat, p = G.st?.p, slot = p?.wi) => {
     if (!usable(it, 'weaponForge', p)) return { ok: false, message: '请靠近强化台再使用' };

@@ -20,3 +20,10 @@
 #dungeon-catalog .codex-skill-controls button{border-color:#64736d}
 @media(max-width:600px){#dungeon-catalog main{grid-template-columns:minmax(88px,29%) minmax(0,1fr)}#dungeon-catalog article{padding:.6em}#dungeon-catalog .codex-skill-grid{display:flex;flex-direction:column}#dungeon-catalog .codex-skill-choices{max-height:18vh}#dungeon-catalog nav{flex-wrap:wrap}#dungeon-catalog header{gap:.3em}}
 #dungeon-catalog .codex-skill-preview [role=status]{min-height:1.3em;font-variant-numeric:tabular-nums}
+/* 武器实验室面板(六星武器打靶场):固定浮层,避免挤压主画布 */
+#weapon-lab-panel{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2300;display:flex;align-items:center;gap:.7em;padding:.45em .9em;border:2px solid #73827f;border-radius:8px;background:#14222bee;color:#efe8d4;font:clamp(13px,2vh,18px)/1.5 "Microsoft YaHei",sans-serif;box-shadow:0 6px 22px #0009}
+#weapon-lab-panel strong{color:#f4dc9d;font-size:1.05em}
+#weapon-lab-panel output{color:#d8bd7b;font-variant-numeric:tabular-nums;min-width:11em}
+#weapon-lab-panel button{font:inherit;color:inherit;background:#233842;border:1px solid #64736d;border-radius:4px;padding:.32em .8em;cursor:pointer}
+#weapon-lab-panel button:hover{background:#2f4a56;border-color:#8b9b93}
+

@@ -23,35 +23,59 @@
   function open(onClose, initialId, returnLabel){
     if(document.getElementById('dungeon-catalog'))return;
     const root=document.createElement('section');root.id='dungeon-catalog';root.setAttribute('role','dialog');root.setAttribute('aria-label','暮潮图鉴');
-    root.innerHTML='<header><strong>暮潮图鉴</strong><nav><button>武器</button><button>首领</button><button>隐藏首领</button></nav><button class="leave">返回大厅</button></header><main><aside></aside><article></article></main>';
+    root.innerHTML='<header><strong>暮潮图鉴</strong><nav><button>武器</button><button>首领</button><button>隐藏首领</button><button>5.5星武器</button></nav><button class="leave">返回大厅</button></header><main><aside></aside><article></article></main>';
     document.body.append(root);
     const tabs=[...root.querySelectorAll('nav button')],list=root.querySelector('aside'),detail=root.querySelector('article');
     const close=()=>{G.hiddenBossCodex.stop();root.remove();document.removeEventListener('keydown',key,true);onClose();};
+    // 武器实验室入口:六星武器(5.5 档及以上)可以直接进图鉴里的打靶场。
+    function openLab(id){
+      const lab=G.hero6&&G.hero6.lab;
+      if(!lab||typeof lab.open!=='function')return false;
+      if(typeof lab.available==='function'&&!lab.available())return false;
+      const scene=(G.mainAPI&&G.mainAPI.getScene)?G.mainAPI.getScene():null;
+      const reopen=()=>{
+        if(scene&&G.mainAPI&&G.mainAPI.setScene)G.mainAPI.setScene(scene);
+        G.dungeonCatalog.open(onClose,id,returnLabel);
+      };
+      close();                                  // 先收起图鉴,免得挡住实验室
+      if(!lab.open(id,reopen))reopen();
+      return true;
+    }
     function key(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}}
     document.addEventListener('keydown',key,true);
     root.querySelector('.leave').onclick=close;
     if(returnLabel)root.querySelector('.leave').textContent=returnLabel;
-    function selectTab(boss,selectedId,hiddenOnly=false){
+    function selectTab(boss,selectedId,hiddenOnly=false,halfOnly=false){
       G.hiddenBossCodex.stop();
       list.replaceChildren();list.scrollTop=0;
-      tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===(hiddenOnly?2:Number(boss)))));
-      const defs=Object.values(boss?G.reg.bosses:G.reg.weapons).filter(d=>(boss||d.id!==G.moonAscension.weaponId)&&(!hiddenOnly||G.arenaMonsters.bossTier(d)==='隐藏首领'));if(!boss)defs.sort((a,b)=>(a.rarity||1)-(b.rarity||1));
+      tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===(halfOnly?3:hiddenOnly?2:Number(boss)))));
+      const defs=halfOnly
+        ? (G.halfStarWeapons?G.halfStarWeapons().slice():[])
+        : Object.values(boss?G.reg.bosses:G.reg.weapons).filter(d=>(boss||d.id!==G.moonAscension.weaponId)&&(!hiddenOnly||G.arenaMonsters.bossTier(d)==='隐藏首领'));
+      if(!boss)defs.sort((a,b)=>(a.rarity||1)-(b.rarity||1));
       let active,initial;
       for(const d of defs){
         const btn=document.createElement('button');btn.textContent=d.name;list.append(btn);if(d.id===selectedId)initial=btn;
         btn.onclick=()=>{
           active?.removeAttribute('aria-current');active=btn;btn.setAttribute('aria-current','true');
           G.hiddenBossCodex.stop();detail.replaceChildren();detail.scrollTop=0;
-          const tag=document.createElement('small');tag.textContent=boss?d.title||'地穴首领':'★'.repeat(d.rarity||1);detail.append(tag);
+          const tag=document.createElement('small');tag.textContent=boss?d.title||'地穴首领':(G.weaponStars?G.weaponStars(d):'★'.repeat(d.rarity||1));detail.append(tag);
           const title=document.createElement('h2');title.textContent=d.name;detail.append(title);
           if(boss)G.hiddenBossCodex.mount(detail,d);
           for(const line of describe(d,boss))appendParagraph(detail,line);
+          if(!boss&&d.hero6&&G.hero6&&G.hero6.lab&&!d.noDrop&&(d.rarity||0)>=5.5){
+            const labBtn=document.createElement('button');
+            labBtn.type='button';labBtn.textContent='进实验室';
+            labBtn.style.marginTop='1em';labBtn.style.borderColor='#64736d';
+            labBtn.onclick=()=>openLab(d.id);
+            detail.append(labBtn);
+          }
         };
       }
       (initial||list.firstElementChild)?.click();
       if(initial)initial.scrollIntoView({block:"nearest"});
     }
-    tabs[0].onclick=()=>selectTab(false);tabs[1].onclick=()=>selectTab(true);tabs[2].onclick=()=>selectTab(true,undefined,true);selectTab(!!G.reg.bosses[initialId],initialId);
+    tabs[0].onclick=()=>selectTab(false);tabs[1].onclick=()=>selectTab(true);tabs[2].onclick=()=>selectTab(true,undefined,true);tabs[3].onclick=()=>selectTab(false,undefined,false,true);selectTab(!!G.reg.bosses[initialId],initialId);
   }
   G.dungeonCatalog={open,drawStand,describe};
 })();

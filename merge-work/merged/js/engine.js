@@ -574,6 +574,7 @@ G.hitEnemy = (e, dmg, opts = {}) => {
     if (e.brittleUntil > st.time) dmg *= 1.2;
   }
   let d = e.moon ? G.lunar.filterDamage(e,dmg) : G.sy?.filterDamage(e,dmg,opts) ?? dmg;
+  if (G.hero6) d = G.hero6.outgoing(p, e, d, opts);
   if (e.suzu) d = G.suzu.damage(e,d);
   if (e.wunai) d = G.wunai.damage(e,d,opts);
   if (e.lanyu) d = G.lanyu.damage(e,d);
@@ -598,6 +599,7 @@ G.hitEnemy = (e, dmg, opts = {}) => {
   if (opts.scytheLeech) G.crimsonScythe.leech(p, Math.min(d, e.hp), e);
   const dealt = Math.min(e.hp, d);
   e.hp -= d; e.flashT = 0.08;
+  if (G.hero6) G.hero6.afterHit(p, e, opts, dealt);
   if (e.suzu) G.suzu.onHit(d,opts);
   if (e.wunai) G.wunai.onHit(d,opts);
   G.dropTrialSupplies(e);
@@ -638,6 +640,7 @@ G.killEnemy = (e, opts = {}) => {
   const st = G.st, p = opts.by || st.p, m = p.mods;   // 击杀归因玩家
   e.dead = true;
   G.catPaw.onKill(opts.by || G.st.p, e, opts);
+  if (G.hero6) G.hero6.kill(opts.by || G.st.p, e, opts);
   G.elementRooms.onKill(e);
   if (e.summoned) st.summonedKills++;
   else { st.kills++; G.save.killsTotal++; }  // 结算宝石和击杀成就只计算原生敌人
@@ -725,6 +728,7 @@ G.hurtPlayer = (p, dmg, sx, sy, opts) => {
   const dodge = G.clamp((m.dodge || 0) + (G.crimsonScythe.activeTime(p) ? G.crimsonScythe.dodgeBonus : 0) + (G.springParasol.buffed(p) ? .20 : 0), 0, 1);
   if (!transfer && !periodic && !forced && dodge && G.chance(dodge)) { api.text(p.x, p.y - 12, '闪避!', '#9adfff'); return opts?.reportBlock ? 'dodge' : undefined; }
   if (!transfer && !periodic && !forced && dmg>0) dmg += G.elementRooms.rule(st)?.playerDamage || 0;
+  if (G.hero6 && !periodic) dmg = G.hero6.damageTaken(p, dmg, sx, sy, forced);
   let d = dmg;
   if (!transfer) {
     const brace = forced || periodic ? null : G.lanyuWhalesong.guardHit(p, dmg, sx, sy);
@@ -732,12 +736,15 @@ G.hurtPlayer = (p, dmg, sx, sy, opts) => {
     const wardDamage = forced || periodic ? undefined : G.yubai.mitigate(p, guarded);
     const mitigated = (wardDamage ?? (periodic ? guarded : G.yubaiCompanion.mitigate(p, guarded))) * G.crimsonScythe.damageTakenMultiplier(p);
     d = G.crimsonScythe.absorb(p, G.springParasol.absorb(p, Math.max(1, Math.round(mitigated))));
+    if (G.hero6) d = G.hero6.absorb(p, d);
     if (!periodic && !brace?.keepsCharge && d > 0) G.lanyuWhalesong.interrupt(p);
     if (!forced && !periodic && d > 0) d -= G.lanyuWhalesong.shareDamage(st, p, d, sx, sy);
   }
+  if (G.hero6) d = G.hero6.finalDamage(p, d, forced);
   const a = Math.min(p.armor, d);
   p.armor -= a; d -= a;
   p.hp -= d;
+  if (G.hero6) G.hero6.hurt(p, a, d, sx, sy, opts);
   if (!periodic) G.bossArt?.impact(st,p,sx,sy,d,a);
   if (!transfer && !periodic) p.hurtT = 0.62;
   if (periodic && d + a <= 0) return true;
@@ -754,6 +761,7 @@ G.hurtPlayer = (p, dmg, sx, sy, opts) => {
 };
 G.finishLethalHit = p => {
   if (G.springParasol.preventDeath(p)) return;
+  if (G.hero6 && G.hero6.preventDeath(p)) return;
   delete p.enemyStatuses;
   const st = G.st, moon = st.lunar && !st.lunar.done;
   // 复活次数属于共享天赋条目,不是玩家的一局一次开关;不修改注册表定义。
@@ -1502,6 +1510,7 @@ function updatePlayerObj(p, dt, inp, rawDt) {
   const preparing = G.xc?.preparing() || G.sy?.preparing() || G.lunar?.preparing() || G.suzu?.preparing();
   if (preparing) inp = { ...inp, fire:false, fireTap:false, skill:false, weaponSkill:false };
   G.catPaw.tick(p, dt, preparing || p.xcEcho);
+  G.hero6?.tick(p, dt, preparing || p.xcEcho);   // 六星武器:每帧推进(蓄力/领域/延迟任务)
   if (p.springShield > 0) G.springParasol.absorb(p, 0);
   if (p.crimsonRage || p.crimsonShieldT > 0) G.crimsonScythe.update(p, rawDt);
   if (!preparing) {
@@ -1557,19 +1566,26 @@ function updatePlayerObj(p, dt, inp, rawDt) {
     }
     api.particles(p.x, p.y, '#9adfff', 1, 20);
   } else if (p.weaponThrust) {
-    const thrust = p.weaponThrust, stepTime = Math.min(dt, thrust.left);
-    const fromX = p.x, fromY = p.y;
-    const dist = thrust.speed * stepTime;
-    const steps = Math.max(1, Math.ceil(dist / 4));
-    for (let i = 0; i < steps; i++) {
-      if (G.moveCircle(p, Math.cos(thrust.angle) * dist / steps, Math.sin(thrust.angle) * dist / steps)) {
-        thrust.left = 0;
-        break;
+    // 六星武器的突进位移由 hero6 自己推进(数据结构与通用突进不同),未接管时才走通用突进逻辑。
+    if (G.hero6 && G.hero6.moveDash(p, dt)) {
+      // hero6 已接管本帧位移
+    } else if (p.weaponThrust) {
+      const thrust = p.weaponThrust, stepTime = Math.min(dt, thrust.left);
+      const fromX = p.x, fromY = p.y;
+      const dist = thrust.speed * stepTime;
+      const steps = Math.max(1, Math.ceil(dist / 4));
+      for (let i = 0; i < steps; i++) {
+        if (G.moveCircle(p, Math.cos(thrust.angle) * dist / steps, Math.sin(thrust.angle) * dist / steps)) {
+          thrust.left = 0;
+          break;
+        }
       }
+      if (p.x !== fromX || p.y !== fromY) thrust.onMove?.(fromX, fromY);
+      api.particles(p.x, p.y, '#97e8ea', 2, 30);
+      if ((thrust.left -= stepTime) <= 0) p.weaponThrust = null;
     }
-    if (p.x !== fromX || p.y !== fromY) thrust.onMove?.(fromX, fromY);
-    api.particles(p.x, p.y, '#97e8ea', 2, 30);
-    if ((thrust.left -= stepTime) <= 0) p.weaponThrust = null;
+  } else if (G.hero6 && G.hero6.moveChannel(p, dt)) {
+    // 六星武器的蓄力通道位移由 hero6 推进
   } else if (!bound && !preparing && G.catPaw.move(p, mv, dt)) {
     // 猫步处理这一帧的位移。
   } else if (p.moving) {
@@ -1577,7 +1593,7 @@ function updatePlayerObj(p, dt, inp, rawDt) {
       Math.min(p.moonSlow > st.time ? .63 : 1,G.lunar?.gardenSlow(p) ?? 1);
     const spd = p.speed * m.moveSpeedMul * G.combatStatus.walkMultiplier(p) * G.biomeMoveFactor(st, p) * slow * (tide?.slow(p)??1) *
       Math.max(G.yubaiCompanion.speedMultiplier(p), G.yubai.movementMultiplier(p)) *
-      G.catPaw.moveSpeed(p) * G.lanyuWhalesong.playerSpeed(p);
+      G.catPaw.moveSpeed(p) * G.lanyuWhalesong.playerSpeed(p) * (G.hero6 ? G.hero6.speed(p) : 1);
     let step=spd*dt;
     if(inp.travelDistance>0 && step>0)step=Math.min(step*1.8,inp.travelDistance/(Math.hypot(mv.x,mv.y)||1));
     G.moveCircle(p,mv.x*step,mv.y*step);
@@ -1620,9 +1636,9 @@ function updatePlayerObj(p, dt, inp, rawDt) {
   const w = p.weapons[p.wi], wd = w.def;
   if (p.weaponHold?.weapon !== w || inp.swap || st.over) cancelWeaponHold(p);
   if (bound) G.catPaw.interrupt(p);
-  if(!bound && !p.xcEcho && inp.weaponSkill && wd.activeSkill?.cancel && wd.activeSkill.activeTime(p)>0 && !st.over){
+  if(!bound && !p.xcEcho && !wd.hero6 && inp.weaponSkill && wd.activeSkill?.cancel && wd.activeSkill.activeTime(p)>0 && !st.over){
     wd.activeSkill.cancel(p);
-  }else if (!bound && !p.xcEcho && inp.weaponSkill && wd.activeSkill && !p.weaponSkillCds[wd.id] && !st.over) {
+  }else if (!bound && !p.xcEcho && !wd.hero6 && inp.weaponSkill && wd.activeSkill && !p.weaponSkillCds[wd.id] && !st.over) {
     const cast = wd.activeSkill.release(p, w, st);
     if (cast) {
       cancelWeaponHold(p);
@@ -1645,11 +1661,16 @@ function updatePlayerObj(p, dt, inp, rawDt) {
   } else if (inp.reload && !st.over) G.startReload(p, w);
   const firing = !bound && !!(inp.fire || (wd.charge && inp.fireTap));
   const empty = G.usesAmmo(w) && w.ammo < (wd.beam ? 1e-9 : 1);
-  if (!bound && empty && w.reloadT <= 0) {
+  if (!bound && !wd.hero6 && empty && w.reloadT <= 0) {
     if (!G.startReload(p, w) && firing) { G.denyAmmo(p); p.fireT = Math.max(p.fireT, 0.3); }
   }
   if (w.id === G.catPaw.id) {
     G.catPaw.updateAttack(p, w, inp, mv, dt, !bound && !preparing && !st.over && !p.weaponThrust && !(p.dashT > 0));
+  } else if (wd.hero6 && G.hero6) {
+    // 六星武器:普攻、长按蓄力(holdSkill)、武器技(activeSkill)全部交给 hero6 处理。
+    const hero6Allowed = !bound && !preparing && !st.over && !p.xcEcho;
+    G.hero6.input(p, w, inp, dt, hero6Allowed);
+    G.hero6.activeInput(p, w, inp, hero6Allowed);
   } else if (bound || w.reloadT > 0 || empty) {
     p.charge = -1; p.beamT = 0; p.beamHeat = 0;
   } else if (wd.beam) {
@@ -1729,7 +1750,11 @@ function startPunch(p) {
 G.weaponClass = wd => !wd ? 'ranged' : wd.type === 'melee' ? 'melee' : wd.magic ? 'magic' : 'ranged';
 G.classMatch = (hero, wd) => G.weaponClass(wd) === ({ warrior: 'melee', mage: 'magic', gunner: 'ranged' }[(G.heroClass && G.heroClass(hero)) || 'gunner']);
 G.classBonus = (p, wd) => G.classMatch(p.hero, wd) ? 1.3 : 1;
-G.weaponStarMultiplier = wd => [1, 2, 2.5, 3, 4, 5][G.clamp(Math.round((typeof wd === 'number' ? wd : wd?.rarity) || 1), 1, 6) - 1];
+G.weaponStarMultiplier = wd => {
+  const raw = Number((typeof wd === 'number' ? wd : wd?.rarity) || 1);
+  if (raw >= 5.5 && raw < 6) return 4.6;
+  return [1, 2, 2.5, 3, 4, 5][G.clamp(Math.round(raw), 1, 6) - 1];
+};
 G.adventureWeaponMultiplier = ({rarity}) => {
   const st = G.st;
   if (!st || st.isDaily || st.trial || !Number.isInteger(rarity) || rarity < 1 || rarity > 4) return 1;
@@ -1777,6 +1802,13 @@ function extraProjectile(p, base) {
 }
 function fireWeapon(p, w, powerMul = 1) {
   const st = G.st, m = p.mods, wd = w.def;
+  if (wd.hero6 && G.hero6) {
+    // 六星武器的开火(弹药/能量/射速/命中反馈)由 hero6 自己处理,不走通用逻辑。
+    const s = G.hero6.prepare(p, w);
+    if (!s) return;
+    G.hero6.primary(p, s, powerMul > 1.2 ? 'charged' : 'normal');
+    return;
+  }
   if (w.reloadT > 0) { p.charge = -1; return; }
   const useAmmo = G.usesAmmo(w);
   if (useAmmo) {
@@ -2447,7 +2479,7 @@ G.dropWeapon = (defId, x, y, state) => {
   if (state && typeof G.restoreWeaponForge === 'function') G.restoreWeaponForge(snapshot, state.forgeRolls);
   const droppedDef = snapshot.def;
   const item = {
-    kind: 'wpn', x, y, def: droppedDef, weaponState: snapshot, interactLabel: () => `拾取 ${droppedDef.name}(${'★'.repeat(def.rarity || 1)})`,
+    kind: 'wpn', x, y, def: droppedDef, weaponState: snapshot, interactLabel: () => `拾取 ${droppedDef.name}(${G.weaponStars ? G.weaponStars(def) : '★'.repeat(def.rarity || 1)})`,
     interact(it) {
       if (it.dead) return;
       const p = api.player();
@@ -2532,20 +2564,36 @@ G.spawnChest = (x, y, rarityBoost = 0, reward = 'weapon') => {
 G.chestMinRarity = floor => Math.min(4, Math.max(1, Math.ceil((Number.isFinite(floor) ? floor : 1) / 2)));
 // 六星池内权重独立于楼层，其余星级保留深度修正。
 G.weaponDropWeight = (wd, depth = 1) => {
-  const r = G.clamp(Math.round(wd.rarity || 1), 1, 6);
-  if (r === 6) return G.expedition.sixStarDropWeight(wd);
+  const raw = Number(wd.rarity || 1);
   const d = Number.isFinite(depth) ? Math.min(depth, Number.MAX_SAFE_INTEGER) : 1;
+  if (raw >= 6) return G.expedition.sixStarDropWeight(wd);
+  if (raw >= 5.5) return G.halfStarDropWeight * (1 + Math.max(0, d - 13.2) * 0.06);
+  const r = G.clamp(Math.round(raw), 1, 6);
   return [0, 30, 20, 11, 5, 2][r] * (1 + Math.max(0, d - r * 2.4) * 0.06);
 };
 G.sixStarDropChance = 0.01;
+// 5.5 star tier (the eight new weapons) uses its own pool: its own drop chance and weights.
+G.halfStarDropChance = 0.02;
+G.halfStarDropWeight = 3;
 // 先独立决定是否进入六星池，再按权重抽池内武器。
 G.rollWeapon = (depth, minRarity = 1, rng = Math.random, maxRarity = 6) => {
   const min = G.clamp(Math.round(Number.isFinite(minRarity) ? minRarity : 1), 1, 6);
   const max = G.clamp(Math.round(Number.isFinite(maxRarity) ? maxRarity : 6), 1, 6);
   const eligible = Object.values(G.reg.weapons).filter(w => !w.noDrop && (w.rarity || 1) >= min && (w.rarity || 1) <= max);
   if (!eligible.length) return null;
-  const six = eligible.filter(w => w.rarity === 6), lower = eligible.filter(w => w.rarity !== 6);
-  const pool = !six.length ? lower : !lower.length ? six : rng() < G.sixStarDropChance ? six : lower;
+  const half = eligible.filter(w => w.rarity >= 5.5 && w.rarity < 6);
+  const six = eligible.filter(w => w.rarity >= 6), lower = eligible.filter(w => w.rarity < 5.5);
+  // 5.5 pool and six-star pool share one single rng draw, so the seeded pick order stays
+  // the same as before and the seeded floors do not shift.
+  const pool = half.length
+    ? (!six.length ? (lower.length ? lower : half)
+      : (() => {
+        const roll = rng();
+        if (roll < G.sixStarDropChance) return six;
+        if (roll < G.sixStarDropChance + G.halfStarDropChance) return half;
+        return lower.length ? lower : six;
+      })())
+    : (!six.length ? lower : !lower.length ? six : rng() < G.sixStarDropChance ? six : lower);
   const wts = pool.map(w => G.weaponDropWeight(w, depth));
   let sum = wts.reduce((a, b) => a + b, 0), v = rng() * sum;
   for (let i = 0; i < pool.length; i++) { v -= wts[i]; if (v <= 0) return pool[i].id; }
@@ -2578,6 +2626,14 @@ G.spawnShopItem = (x, y, item) => {
 G.shopPrice = item => (G.st?.trial||G.st?.challengeWallet?.trade>0)?1:Math.max(1, Math.round(item.price * (1 - api.player().mods.shopOff) * (G.abyssContracts.has(G.st,'greed') ? 1.3 : G.abyssContracts.has(G.st,'bargain') ? .85 : 1)));
 
 /* ---------- 世界更新主入口 ---------- */
+/* 武器实验室接管:lab.tick 自己会调用 G.updateWorld,用 _labDriving 防止重入。 */
+G.hero6LabTick = dt => {
+  const h6 = G.hero6;
+  if (!h6 || !h6.lab || typeof h6.lab.tick !== 'function' || h6._labDriving) return false;
+  h6._labDriving = true;
+  try { return !!h6.lab.tick(dt); }
+  finally { h6._labDriving = false; }
+};
 G.updateWorld = rawDt => {
   const st = G.st;
   if (!st || G.moonAscension.cinematic(st)) return;
@@ -2618,7 +2674,7 @@ G.updateWorld = rawDt => {
   // 敌人时缓(影梭技能):只放慢敌人/敌弹/Boss,玩家与玩家子弹仍用正常 dt
   let eslowF = 1;
   if (st.eslow && st.eslow.t > 0) { st.eslow.t -= rawDt; eslowF = st.eslow.f; }
-  const edt = dt * eslowF;
+  const edt = dt * eslowF * (G.hero6 ? G.hero6.enemyTime() : 1);
   st.time += dt;
   G.abyssContracts.tick(st, rawDt);
   st.hazardTime = (st.hazardTime || 0) + dt;
@@ -3148,7 +3204,10 @@ function drawPlayer(ctx, p) {
     const hx = p.x + Math.cos(rot) * 6;
     const hy = y - 3 + Math.sin(rot) * 3.5 + handDrop;
     const lastRound = w.def.mechanic === 'lastRound' && w.ammo === 1 && w.reloadT <= 0;
-    if (G.crimsonScythe.activeTime(p, w.def)) G.crimsonScythe.drawDual(ctx, p, y, handDrop, w);
+    const hero6Held = !!(G.hero6 && w.def.hero6 && G.hero6.heldArt(ctx, p, w, hx, hy, rot));
+    if (hero6Held) {
+      // 六星武器自绘持枪姿态
+    } else if (G.crimsonScythe.activeTime(p, w.def)) G.crimsonScythe.drawDual(ctx, p, y, handDrop, w);
     else if (w.id === G.catPaw.id) G.catPaw.drawHeld(ctx, p, y, rot, handDrop);
     else if (G.yubai.eq(p)) G.yubai.drawHeld(ctx, w, hx, hy, rot);
     else if (w.id === G.moonAscension.weaponId) G.drawSpr(ctx, w.def.sprite, hx + Math.cos(rot) * 3, hy - 8, {
@@ -3311,6 +3370,7 @@ function drawEnemy(ctx, e) {
 }
 
 function drawBullet(ctx, b) {
+  if (G.hero6 && G.hero6.drawBullet(ctx, b)) return;
   if (b.shape === 'catWave') { G.catPaw.drawWave(ctx, b); return; }
   if (b.suzuKind && G.suzu.drawBullet(ctx,b)) return;
   if (b.wunaiKind){G.wunai.drawBullet(ctx,b);return;}
