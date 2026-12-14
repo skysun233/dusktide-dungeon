@@ -1,0 +1,15 @@
+{
+  "name": "dusktide-qa",
+  "private": true,
+  "version": "2.1.12",
+  "description": "暮潮地穴行为指纹回归门与仓库自检",
+  "scripts": {
+    "dump": "node baseline-dump.cjs baseline-current.json",
+    "gate": "node baseline-compare.cjs baseline-golden.json.gz baseline-current.json",
+    "check": "node check-repo.cjs",
+    "golden": "node baseline-dump.cjs baseline-golden.json.gz"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1"
+  }
+}

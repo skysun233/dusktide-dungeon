@@ -5,7 +5,6 @@ from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
-from windows_icon import replace_icon
 
 
 ROOT = Path(__file__).resolve().parent
@@ -69,6 +68,8 @@ def web_release(archive):
 
 
 def windows_release(archive):
+    # windows_icon 依赖 ctypes/wintypes，只能在 Windows 上导入；网页目标不需要它。
+    from windows_icon import replace_icon
     title = Path(BRAND)
     for source in entries(SHELL):
         relative = source.relative_to(SHELL)
