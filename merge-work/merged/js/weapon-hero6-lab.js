@@ -8,6 +8,7 @@
   };
   let active;
   function available(){
+    if(window.partySession)return false;   // 联机入口由主机驱动世界,实验室跑不起来
     return !active&&!G.net?.active()&&!window.partySession?.hostGame();
   }
   function initialize(id,heroId){

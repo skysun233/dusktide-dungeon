@@ -63,7 +63,8 @@
           const title=document.createElement('h2');title.textContent=d.name;detail.append(title);
           if(boss)G.hiddenBossCodex.mount(detail,d);
           for(const line of describe(d,boss))appendParagraph(detail,line);
-          if(!boss&&d.hero6&&G.hero6&&G.hero6.lab&&!d.noDrop&&(d.rarity||0)>=5.5){
+          if(!boss&&d.hero6&&G.hero6&&G.hero6.lab&&!d.noDrop&&(d.rarity||0)>=5.5&&
+             (!G.hero6.lab.available||G.hero6.lab.available())){
             const labBtn=document.createElement('button');
             labBtn.type='button';labBtn.textContent='进实验室';
             labBtn.style.marginTop='1em';labBtn.style.borderColor='#64736d';
