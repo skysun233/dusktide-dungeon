@@ -59,7 +59,7 @@ def build(work, lobby_update=False, cloud_update=False, maintenance_update=False
           stock_update=False, gameplay_update=False, room_ui_update=False, moon_balance_update=False,
           six_star_update=False, community_weapons_update=False, solo_talent_fix=False, balance_update=False,
           room_nickname_update=False, party_rebalance=False, art_update=False, character_refinement=False,
-          mage_uniform_update=False, spring_balance=False):
+          mage_uniform_update=False, spring_balance=False, half_star_update=False):
     app_id, version, version_code = APP_ID, VERSION, CODE
     if lobby_update:
         app_id, version, version_code = 'com.whalenest.dungeon', '1.5.9-auto40-moon.4', '58'
@@ -97,10 +97,12 @@ def build(work, lobby_update=False, cloud_update=False, maintenance_update=False
         app_id, version, version_code = 'com.whalenest.dungeon', '2.1.11', '74'
     if spring_balance:
         app_id, version, version_code = 'com.whalenest.dungeon', '2.1.12', '75'
+    if half_star_update:
+        app_id, version, version_code = 'com.whalenest.dungeon', '2.1.13', '76'
     official = any((cloud_update, maintenance_update, party_update, stock_update, gameplay_update,
                     room_ui_update, moon_balance_update, six_star_update, community_weapons_update, solo_talent_fix,
                     balance_update, room_nickname_update, party_rebalance, art_update, character_refinement,
-                    mage_uniform_update, spring_balance))
+                    mage_uniform_update, spring_balance, half_star_update))
     adaptive_icon = official and int(version_code) >= 68
     brand = '暮潮地穴' if official else '鲸巢地穴'
     output = OUTPUT.with_name(f'{brand}-{version}-Android.apk')
@@ -210,6 +212,8 @@ def build(work, lobby_update=False, cloud_update=False, maintenance_update=False
             prior = OUTPUT.with_name('暮潮地穴-2.1.10-Android.apk')
         if spring_balance:
             prior = OUTPUT.with_name('暮潮地穴-2.1.11-Android.apk')
+        if half_star_update:
+            prior = OUTPUT.with_name('暮潮地穴-2.1.12-Android.apk')
         cert = r'Signer #1 certificate SHA-256 digest: ([0-9a-f]+)'
         assert re.search(cert, signature)[1] == re.search(cert, get(*signer, 'verify', '--print-certs', prior))[1]
         changed = {
@@ -305,6 +309,66 @@ def build(work, lobby_update=False, cloud_update=False, maintenance_update=False
                        'js/engine.js','js/main.js','js/party-engine.js','js/party-main.js','js/party-space.js',
                        'js/weapon-guide.js','js/weapon-spring-parasol.js'}
             added = set()
+        if half_star_update:
+            changed = {
+                'ASSET-NOTES.md',
+                'ATTRIBUTION.md',
+                'FISH-EXCHANGE-LICENSE.txt',
+                'HOST-INTEGRATION.md',
+                'JK-ATTRIBUTION.md',
+                'JK-LICENSE',
+                'about.html',
+                'assets/weapons/yubai/ATTRIBUTION.md',
+                'assets/weapons/yubai/LICENSE',
+                'codex-preview.html',
+                'coop-notices/ATTRIBUTION.md',
+                'coop-notices/JK-ATTRIBUTION.md',
+                'coop-notices/JK-LICENSE',
+                'dungeon-catalog.css',
+                'four-player.html',
+                'index.html',
+                'js/auto-policy.js',
+                'js/cloud-save.js',
+                'js/content_weapons.js',
+                'js/core.js',
+                'js/dungeon-catalog.js',
+                'js/dungeon.js',
+                'js/element-reactions.js',
+                'js/engine.js',
+                'js/floor-services.js',
+                'js/main.js',
+                'js/meta.js',
+                'js/party-core.js',
+                'js/party-direct.js',
+                'js/party-engine.js',
+                'js/party-main.js',
+                'js/party-mqtt.js',
+                'js/party-room.js',
+                'js/party-space.js',
+                'js/upgrades.js',
+                'js/weapon-guide.js',
+                'js/whale-skin.js',
+                'js/xc-echo-controller.js',
+                'sw.js',
+            }
+            added = {
+                'SELF-HOST.md',
+                'js/net-config.defaults.js',
+                'js/net-config.js',
+                'js/net-setup.js',
+                'js/weapon-blazing-wok-ladle.js',
+                'js/weapon-discord-dragon-guitar.js',
+                'js/weapon-frost-pear-bell.js',
+                'js/weapon-gale-chatter-bow.js',
+                'js/weapon-hero6-common.js',
+                'js/weapon-hero6-lab.js',
+                'js/weapon-hero6-visuals.js',
+                'js/weapon-hive-workshop-rifle.js',
+                'js/weapon-pressure-chainsaw.js',
+                'js/weapon-tier-half.js',
+                'js/weapon-weld-bulwark.js',
+                'js/weapon-zero-hour-pistols.js',
+            }
         with ZipFile(prior) as old, ZipFile(pending) as new:
             old_assets = {n for n in old.namelist() if n.startswith('assets/') and not n.endswith('/')}
             assert assets.keys() - old_assets == {f'assets/{n}' for n in added}
@@ -346,6 +410,7 @@ if __name__ == '__main__':
     updates.add_argument('--character-refinement', action='store_true')
     updates.add_argument('--mage-uniform-update', action='store_true')
     updates.add_argument('--spring-balance', action='store_true')
+    updates.add_argument('--half-star-update', action='store_true')
     args = parser.parse_args()
     OUTPUT.parent.mkdir(exist_ok=True)
     with TemporaryDirectory(prefix='auto40-build-', dir=OUTPUT.parent) as stage:
@@ -353,4 +418,4 @@ if __name__ == '__main__':
               args.stock_update, args.gameplay_update, args.room_ui_update, args.moon_balance_update,
               args.six_star_update, args.community_weapons_update, args.solo_talent_fix, args.balance_update,
               args.room_nickname_update, args.party_rebalance, args.art_update, args.character_refinement,
-              args.mage_uniform_update, args.spring_balance)
+              args.mage_uniform_update, args.spring_balance, args.half_star_update)
