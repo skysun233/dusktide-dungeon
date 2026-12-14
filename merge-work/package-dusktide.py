@@ -12,7 +12,7 @@ WEB = ROOT / 'merged'
 OUTPUT = ROOT.parent / 'output'
 SHELL = ROOT.parent / 'dungeon-four-boss-merge/Windows/WhaleNest-Dungeon'
 BRAND = '暮潮地穴'
-VERSION = '2.1.12'
+VERSION = '2.1.13'
 PREFIX = f'{BRAND}-{VERSION}'
 
 
