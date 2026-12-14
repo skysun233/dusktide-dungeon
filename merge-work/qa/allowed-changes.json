@@ -1,0 +1,10 @@
+{
+  "note": "本文件声明『本次改动有意造成』的行为指纹差异路径(按段匹配，* 可跨任意多段)。CI 用改前/改后两份指纹比对，命中的路径降级为提示；不在清单里的任何差异都是硬门。新增内容必须在这里显式登记，不允许悄悄重导基线。",
+  "paths": [
+    "reg.weapons.w_whaleoil_sprayer",
+    "reg.weapons.w_tide_gong",
+    "reg.weapons.w_whalefall_cannon",
+    "validate.counts",
+    "dungeon.floors.*.item"
+  ]
+}

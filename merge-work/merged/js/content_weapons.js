@@ -1354,6 +1354,68 @@ G.defineWeapon({
   },
 });
 
+// ---------------- 暮潮新增:鲸油喷枪 / 潮汐铜锣 / 鲸落礼炮(3★~5★) ----------------
+G.defineWeapon({
+  id: 'w_whaleoil_sprayer', name: '鲸油喷枪', rarity: 3, type: 'gun',
+  desc: '老乔工坊的鲸油喷枪:油星溅上去就着火,烧得最旺的通常是你自己。',
+  dmg: 3, energyCost: 2, fireRate: 3, auto: true, mag: 24, reloadDuration: 1.45,
+  bullets: 1, spreadDeg: 6, bSpeed: 168, bSize: 3, color: '#ffb35c', shape: 'dot',
+  ttl: .55, knockback: 12, status: { type: 'burn', chance: .4, dur: 2 }, sfx: 'burn',
+    sprite: {
+    gripX: 3, gripY: 4, pal: { o: '#241a22', r: '#a8532e', l: '#ffd08a', f: '#ff8c42', m: '#4a3b46', w: '#6c4b3a' },
+    rows: [
+      '..oooooooooo..',
+      '.orrrrrrrrrmo.',
+      '.olllffllffrmo',
+      '.orrrrrrrrrmo.',
+      '..owwooooooo..',
+      '...owwo.......',
+      '....oo........',
+    ],
+  },
+});
+G.defineWeapon({
+  id: 'w_tide_gong', name: '潮汐铜锣', rarity: 4, type: 'melee',
+  desc: '地穴里唯一不许敲的锣。敲响时半条走廊的魔物都得愣在原地,可惜你只敲得响一下。',
+  dmg: 5, energyCost: 0, fireRate: 1.4, auto: false, knockback: 88, sfx: 'heavy',
+  melee: { range: 26, arcDeg: 158, stagger: .5 },
+  sprite: {
+    gripX: 7, gripY: 8, pal: { o: '#1e2632', g: '#c9903f', h: '#ffe3a0', t: '#6fd0d8', w: '#6b4a36' },
+    rows: [
+      '................',
+      '.....oooooo.....',
+      '...ooggggggoo...',
+      '..ogghhhhhhggo..',
+      '.ogghhtthhhhggo.',
+      '.oghhhtthhhhho..',
+      '..ogghhhhhhggo..',
+      '...ooggggggoo...',
+      '.....owwwo......',
+    ],
+  },
+});
+G.defineWeapon({
+  id: 'w_whalefall_cannon', name: '鲸落礼炮', rarity: 5, type: 'gun', magic: true,
+  desc: '把鲸落的最后一声鸣叫装进炮弹:它飞得慢,却一路追着目标,落地便散成满地回声。',
+  dmg: 6, energyCost: 5, fireRate: 1.9, auto: true, mag: 10, reloadDuration: 2.1,
+  bullets: 1, spreadDeg: 4, pierce: 2, explosive: 18, homing: .45, ttl: 2.4,
+  bSpeed: 132, bSize: 6, color: '#9fe6ff', shape: 'orb', knockback: 30, sfx: 'heavy',
+    sprite: {
+    gripX: 4, gripY: 8, pal: { o: '#182234', d: '#3a5a72', s: '#5f8fa8', b: '#9fe6ff', r: '#f0c27a', w: '#d8f6ff' },
+    rows: [
+      '.............woo....',
+      '..........oooooooo..',
+      '.....ooooodsssbboo..',
+      '..ooosssddssbbbdoo..',
+      '.oddddssdddoooodoo..',
+      'odddddsdsdsssswroo..',
+      '.ooodddddddssrrroo..',
+      '...oddsoooooooo.....',
+      '...oddo.............',
+      '...ooo..............',
+    ],
+  },
+});
 // ---------------- 6★ 月夜圣物:月夜晚星的祝福 ----------------
 G.defineWeapon({
   id: 'w_moonnight_blessing', name: '月夜晚星的祝福',

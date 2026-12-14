@@ -246,6 +246,15 @@
     const boss=inRoom.some(e=>e.boss && G.los(p.x,p.y,e.x,e.y));
     let activate=false;
     switch(w.id){
+      case 'w_cat_paw': {
+        const data=G.catPaw.view(p);
+        activate=!data.active&&data.energy>=G.catPaw.tuning.energyMax&&!data.fatigue&&
+          (close||boss&&inRoom.some(e=>dist(p,e)<105));
+        break;
+      }
+      case 'w_lanyu_tide_spear':activate=!p.weaponThrust&&!p.bossPush&&!p.dashT&&
+        (danger||inRoom.some(e=>e.boss&&dist(p,e)<155)||inRoom.filter(e=>dist(p,e)<105).length>=2);
+        break;
       case 'w_atropos_jk': activate=close || danger && boss; break;
       case 'w_dream_cat_star_ring': activate=boss || inRoom.length>=2 || close && p.hp<p.maxHp; break;
       case 'w_crimson_pact_scythe': activate=p.hp>=3 && close && (boss||inRoom.length>=2); break;
@@ -267,10 +276,34 @@
       default: return emergency;
     }
   }
+  const wishOddsCache=new WeakMap();
+  function wishOdds(G,p){
+    const s=G.st;
+    const key=[s.floorNum,s.buffs.length,p.maxHp,p.maxArmor,...p.weapons.flatMap(w=>[w.id,w.forgeRolls?.length||0])].join('|');
+    const saved=wishOddsCache.get(p);
+    if(saved?.key===key)return saved.chance;
+    const held=p.weapons.map(w=>({...w,ammo:w.mag,reserve:w.reserveMax}));
+    const evaluation={...p,weapons:held,energy:p.maxEnergy};
+    const chance6=G.sixStarDropChance, groups=[[0,0],[0,0]];
+    for(const def of Object.values(G.reg.weapons)){
+      if(def.noDrop||def.rarity<G.chestMinRarity(s.floorNum))continue;
+      const group=groups[Number(def.rarity===6)],weight=G.weaponDropWeight(def,s.floorNum);
+      group[0]+=weight;
+      if(chooseReplacement(G,evaluation,G.mkWeapon(def.id),null).value>3)group[1]+=weight;
+    }
+    const [common,rare]=groups;
+    const chance=(common[0]?common[1]/common[0]:0)*(rare[0]?1-chance6:1)+
+      (rare[0]?rare[1]/rare[0]:0)*(common[0]?chance6:1);
+    wishOddsCache.set(p,{key,chance});return chance;
+  }
   function wishForMissingRole(G,p) {
     const s=G.st, price=G.floorServicePrice('wishingWell');
     const plan=pairRoles(G,p), remaining=G.runFloorLimit(s.difficulty)-s.floorNum;
     if (s.coins<price || remaining<1) return false;
+    // Check only established pairs. Under-equipped players still use the
+    // original catch-up policy, including its reserve for supplies.
+    if(p.weapons.length===2 && plan.covered && (plan.complemented||plan.reserve||plan.roles.some(r=>r.fortified>=2)) &&
+       price>=s.coins*.14 && wishOdds(G,p)<.14)return false;
     if(s.difficulty==='hard'&&s.floorNum>=9&&s.floorNum<55){
       const book=p.weapons.some(w=>w.id===bookId);
       const sustained=plan.roles.reduce((sum,r)=>{
@@ -440,7 +473,7 @@
     return damage;
   }
 
-  const hybrid={w_blade_yokai:98,w_saber_void:105,w_warhammer_thunder:49,w_sig_knight:85,w_sig_berserker:40,w_sig_chef:58};
+  const hybrid={w_lanyu_tide_spear:57,w_blade_yokai:98,w_saber_void:105,w_warhammer_thunder:49,w_sig_knight:85,w_sig_berserker:40,w_sig_chef:58};
   const rangeOf=a=>a.type==='melee'?Math.max(a.melee?.range||24,hybrid[a.id]||0,(a.melee?.wave?.speed||0)*(a.melee?.wave?.ttl||.5)):
     a.mechanic==='undertow'?139:a.beam?(a.range||150):(a.bSpeed||170)*(a.ttl||1.4);
   const closeCombat=a=>a.type==='melee'&&rangeOf(a)<43;
@@ -455,8 +488,9 @@
     if(a.id==='w_sig_knight')return (near?a.dmg:0)+5;
     return a.dmg||2;
   }
-  const directSwing=(a,p,e)=>a.type==='melee'&&!a.melee?.wallSlam&&a.mechanic!=='chargedThrust'&&
-    dist(p,e)<(a.melee?.range||24)+(e.size||e.r||6)-1;
+  const directSwing=(G,a,p,e)=>a.type==='melee'&&!a.melee?.wallSlam&&a.mechanic!=='chargedThrust'&&
+    dist(p,e)<(a.melee?.range||24)+(e.size||e.r||6)-1&&
+    (!(a.melee?.stagger||a.melee?.needsLineOfSight)||G.los(p.x,p.y,e.x,e.y));
   const directions=[{x:0,y:0},...Array.from({length:24},(_,i)=>({x:Math.cos(i*Math.PI/12),y:Math.sin(i*Math.PI/12)}))];
   const times=[.065,.13,.195,.26,.325,.39,.455];
   function weapon(G,p,w,d=55,fight=false,targetR=9) {
@@ -479,7 +513,7 @@
       * (melee?.53:1) * (fight&&d>range?(melee?.25:.30):1)
       * (fight&&w.reloadT>0?.55:1) * (!ammo&&a.energyCost?.75:1)*crowd;
   }
-  const roleSamples=Object.freeze({"w_trial_hook_knife":{"near":5.63,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":true,"pellets":1,"hits":1.8,"uptime":1},"w_trial_wood_mallet":{"near":6.13,"boss":0,"mobile":0,"crowd":1.25,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1.3333333333333333,"hits":1.5999999999999999,"uptime":1},"w_trial_reed_pipe":{"near":5.25,"boss":6.13,"mobile":2.63,"crowd":6.17,"long":110,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.5,"uptime":1},"w_trial_sling":{"near":6,"boss":6.88,"mobile":6.88,"crowd":12,"long":262,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.8,"uptime":1},"w_trial_rivet":{"near":7.63,"boss":7.25,"mobile":3,"crowd":5.83,"long":117,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":6.2,"uptime":1},"w_trial_moon_sickle":{"near":15,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":1.78,"uptime":1},"w_trial_bell_hammer":{"near":13.75,"boss":0,"mobile":0,"crowd":4.5,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1.5,"hits":1.83,"uptime":1},"w_trial_double_carbine":{"near":11,"boss":9.38,"mobile":5.38,"crowd":11.83,"long":117,"measuredAmmo":48,"guard":0,"knight":1,"control":false,"pellets":2,"hits":4.7,"uptime":0.7614213197969544},"w_trial_frost_dart":{"near":12.75,"boss":12.75,"mobile":7.5,"crowd":13.5,"long":264,"measuredAmmo":72,"guard":0,"knight":1,"control":true,"pellets":1,"hits":2.25,"uptime":0.851063829787234},"w_trial_flare_bow":{"near":12.38,"boss":13.38,"mobile":8.63,"crowd":14.58,"long":423,"measuredAmmo":48,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.55,"uptime":0.8755928493250639},"w_trial_thorn_rapier":{"near":23.5,"boss":0,"mobile":0,"crowd":3.08,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":2,"hits":3.6,"uptime":1},"w_trial_chain_flail":{"near":21,"boss":0,"mobile":0,"crowd":14.67,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":true,"pellets":1.5,"hits":1.77,"uptime":1},"w_trial_prism_rifle":{"near":24,"boss":20,"mobile":12.63,"crowd":19.17,"long":702,"measuredAmmo":68,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.16,"uptime":0.8489812225329604},"w_trial_potion_mortar":{"near":21.75,"boss":19.75,"mobile":14.13,"crowd":52.58,"long":462,"measuredAmmo":28,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.46,"uptime":0.8133860097606321},"w_trial_fork_staff":{"near":20,"boss":13,"mobile":12,"crowd":30,"long":120,"measuredAmmo":52,"guard":0,"knight":1,"control":false,"pellets":2,"hits":3.36,"uptime":0.828658847526772},"w_trial_tide_glaive":{"near":39,"boss":13.5,"mobile":7.88,"crowd":30,"long":351,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":2,"hits":2.92,"uptime":1},"w_trial_mirror_blade":{"near":31,"boss":0,"mobile":6,"crowd":18,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":3,"hits":4.4399999999999995,"uptime":1},"w_trial_volcano":{"near":33.75,"boss":30,"mobile":17.5,"crowd":34.17,"long":660,"measuredAmmo":24,"guard":0,"knight":1,"control":false,"pellets":3,"hits":3.9000000000000004,"uptime":0.7194244604316546},"w_trial_clock_bow":{"near":30,"boss":29,"mobile":13,"crowd":30,"long":777,"measuredAmmo":32,"guard":0,"knight":1,"control":false,"pellets":3,"hits":4.26,"uptime":0.8366450533361222},"w_trial_comet_lantern":{"near":34.38,"boss":26.25,"mobile":26.25,"crowd":43.67,"long":420,"measuredAmmo":56,"guard":0,"knight":1,"control":false,"pellets":1.3333333333333333,"hits":2.333333333333333,"uptime":0.851063829787234},"w_trial_eclipse":{"near":57.13,"boss":0,"mobile":0,"crowd":17.33,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":2,"hits":2.2,"uptime":1},"w_trial_thunder_spear":{"near":57,"boss":23.38,"mobile":14.88,"crowd":58.67,"long":730,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":2,"hits":2.7,"uptime":1},"w_trial_aurora_rail":{"near":51.25,"boss":41,"mobile":41,"crowd":136.58,"long":1804,"measuredAmmo":22,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.25,"uptime":0.7272727272727273},"w_trial_star_grimoire":{"near":47.25,"boss":36.13,"mobile":38.38,"crowd":43.33,"long":289,"measuredAmmo":40,"guard":0,"knight":1,"control":false,"pellets":5,"hits":6.550000000000001,"uptime":0.8267195767195767},"w_trial_dragon_repeater":{"near":51.63,"boss":45.13,"mobile":27.13,"crowd":92.83,"long":908,"measuredAmmo":80,"guard":0,"knight":1,"control":false,"pellets":1,"hits":4.65,"uptime":0.7544322897019993},"w_pistol":{"near":6,"boss":5.5,"mobile":2.5,"crowd":5.67,"long":52,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":3.2,"uptime":1},"w_pistol_bean":{"near":4.5,"boss":4.25,"mobile":1.75,"crowd":4.5,"long":66,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.5,"uptime":1},"w_revolver_pepper":{"near":13,"boss":12,"mobile":6,"crowd":13.33,"long":120,"measuredAmmo":56,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.8,"uptime":0.8760951188986232},"w_smg":{"near":5.25,"boss":5,"mobile":1.75,"crowd":5.17,"long":70,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":6,"uptime":1},"w_smg_sewing":{"near":14.5,"boss":13.75,"mobile":5.25,"crowd":12.83,"long":186,"measuredAmmo":256,"guard":0,"knight":1,"control":false,"pellets":1,"hits":8,"uptime":0.851063829787234},"w_shotgun_rusty":{"near":0.88,"boss":0.25,"mobile":0.13,"crowd":0.58,"long":2,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":4,"hits":5.6,"uptime":1},"w_shotgun_iron":{"near":2.25,"boss":0.5,"mobile":0.5,"crowd":1.5,"long":4,"measuredAmmo":44,"guard":0,"knight":1,"control":false,"pellets":6,"hits":8.399999999999999,"uptime":0.8308157099697885},"w_shotgun_spicy":{"near":7.5,"boss":2,"mobile":2,"crowd":5.5,"long":16,"measuredAmmo":40,"guard":0,"knight":1,"control":false,"pellets":6,"hits":7.199999999999999,"uptime":0.8389261744966443},"w_rifle_walnut":{"near":13.5,"boss":15.75,"mobile":7.5,"crowd":13,"long":498,"measuredAmmo":80,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.5,"uptime":0.851063829787234},"w_rifle_burst":{"near":23.13,"boss":22.5,"mobile":10,"crowd":21.67,"long":855,"measuredAmmo":56,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.7,"uptime":0.8547008547008548},"w_sniper_eye":{"near":36.75,"boss":42,"mobile":26.25,"crowd":112,"long":1260,"measuredAmmo":28,"guard":0,"knight":1,"control":false,"pellets":1,"hits":0.9,"uptime":0.8760951188986232},"w_laser_pen":{"near":25.13,"boss":25.13,"mobile":25.13,"crowd":26,"long":1059,"measuredAmmo":41.99999999999761,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1,"uptime":0.9815950920245399},"w_laser_bath":{"near":68.75,"boss":68.75,"mobile":68.75,"crowd":70.33,"long":2946,"measuredAmmo":41.99999999999761,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1,"uptime":0.9815950920245399},"w_launcher_frog":{"near":24.38,"boss":20.63,"mobile":15,"crowd":18.75,"long":675,"measuredAmmo":44,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.4,"uptime":0.8136094674556213},"w_rocket_double":{"near":57.75,"boss":54,"mobile":42.75,"crowd":139,"long":1764,"measuredAmmo":36,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.1,"uptime":0.819672131147541},"w_bow":{"near":5.63,"boss":5.63,"mobile":5.63,"crowd":18.75,"long":261,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.6,"uptime":1},"w_staff":{"near":4.75,"boss":4.25,"mobile":2.25,"crowd":4.67,"long":72,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.5,"uptime":1},"w_staff_homing":{"near":22,"boss":20.88,"mobile":20.88,"crowd":20,"long":527,"measuredAmmo":96,"guard":0,"knight":1,"control":false,"pellets":1,"hits":3,"uptime":0.851063829787234},"w_sword":{"near":0.75,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":2.5,"uptime":1},"w_knife_swift":{"near":0.25,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":5.5,"uptime":1},"w_rapier_parry":{"near":2,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":2.2,"uptime":1},"w_hammer_night":{"near":16.25,"boss":2.5,"mobile":2.5,"crowd":6.67,"long":20,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.2,"uptime":1},"w_boomerang_nana":{"near":7.5,"boss":7,"mobile":2.5,"crowd":6.67,"long":164,"measuredAmmo":64,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2,"uptime":0.851063829787234},"w_spray_bug":{"near":11.38,"boss":0,"mobile":0,"crowd":2.92,"long":0,"measuredAmmo":192,"guard":0,"knight":1,"control":false,"pellets":1,"hits":6,"uptime":0.851063829787234},"w_gun_dice":{"near":21,"boss":14.13,"mobile":7.5,"crowd":31.67,"long":338,"measuredAmmo":80,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.5,"uptime":0.851063829787234},"w_gun_rainbow":{"near":29.63,"boss":22,"mobile":15.88,"crowd":31.75,"long":205,"measuredAmmo":72,"guard":0,"knight":1,"control":false,"pellets":3,"hits":6.6000000000000005,"uptime":0.8364312267657993},"w_gatling_fan":{"near":59,"boss":56,"mobile":22,"crowd":70,"long":448,"measuredAmmo":320,"guard":0,"knight":1,"control":false,"pellets":1,"hits":10,"uptime":0.851063829787234},"w_xbow_repeater":{"near":5.75,"boss":4.5,"mobile":2.5,"crowd":6.17,"long":39,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":3,"hits":6.6000000000000005,"uptime":1},"w_banner_protest":{"near":0.13,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":1.6,"uptime":1},"w_flamethrower_doudou":{"near":12,"boss":0,"mobile":0,"crowd":1.33,"long":0,"measuredAmmo":288,"guard":0,"knight":1,"control":false,"pellets":1,"hits":9,"uptime":0.851063829787234},"w_freezer_yueping":{"near":10,"boss":9.5,"mobile":5,"crowd":9,"long":124,"measuredAmmo":84,"guard":0,"knight":1,"control":true,"pellets":1,"hits":2.6,"uptime":0.8522727272727273},"w_plasma_zapper":{"near":26.25,"boss":22.5,"mobile":20,"crowd":21.67,"long":760,"measuredAmmo":76,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.4,"uptime":0.8147512864493996},"w_mop_master":{"near":13,"boss":2.63,"mobile":1.75,"crowd":5.25,"long":21,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.8,"uptime":1},"w_shuriken_ninja":{"near":22,"boss":22.75,"mobile":14,"crowd":40.42,"long":803,"measuredAmmo":96,"guard":0,"knight":1,"control":false,"pellets":1,"hits":3,"uptime":0.851063829787234},"w_railgun_magnet":{"near":60,"boss":60,"mobile":60,"crowd":227,"long":2328,"measuredAmmo":21,"guard":0,"knight":1,"control":false,"pellets":1,"hits":0.9,"uptime":0.8120649651972157},"w_clockwork_gatling":{"near":62.25,"boss":57,"mobile":22.5,"crowd":68.5,"long":486,"measuredAmmo":360,"guard":0,"knight":1,"control":false,"pellets":1,"hits":12,"uptime":0.8426966292134832},"w_candy_blaster":{"near":52,"boss":48,"mobile":30,"crowd":108,"long":1328,"measuredAmmo":104,"guard":0,"knight":1,"control":false,"pellets":1,"hits":3.2,"uptime":0.8530183727034121},"w_blade_yokai":{"near":55.13,"boss":18.38,"mobile":18.38,"crowd":38.5,"long":147,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":2.2,"uptime":1},"w_warhammer_thunder":{"near":50.5,"boss":0,"mobile":0,"crowd":42,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1,"uptime":1},"w_saber_void":{"near":64.13,"boss":47.25,"mobile":42,"crowd":61.25,"long":378,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":3,"uptime":1},"w_carbine_brass":{"near":12,"boss":12,"mobile":7,"crowd":12.33,"long":164,"measuredAmmo":48,"guard":0,"knight":1,"control":false,"pellets":1,"hits":4,"uptime":0.6976744186046512},"w_shotgun_popcorn":{"near":5.63,"boss":1.25,"mobile":1.25,"crowd":3.75,"long":10,"measuredAmmo":8,"guard":0,"knight":1,"control":false,"pellets":5,"hits":9,"uptime":0.40983606557377045},"w_rifle_rivet":{"near":31.88,"boss":31.88,"mobile":18.75,"crowd":90,"long":495,"measuredAmmo":32,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.8,"uptime":0.6269592476489029},"w_wand_mint":{"near":10,"boss":9.5,"mobile":6,"crowd":8.67,"long":168,"measuredAmmo":40,"guard":0,"knight":1,"control":true,"pellets":1,"hits":2.8,"uptime":0.7183908045977011},"w_staff_hearth":{"near":20.88,"boss":17.88,"mobile":9.75,"crowd":16.25,"long":348,"measuredAmmo":24,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.6,"uptime":0.6756756756756757},"w_staff_evenstar":{"near":52,"boss":48,"mobile":48,"crowd":74.67,"long":672,"measuredAmmo":32,"guard":0,"knight":1,"control":false,"pellets":2,"hits":4.4,"uptime":0.6568144499178982},"w_moss_carbine":{"near":4.75,"boss":4.63,"mobile":2.25,"crowd":4.42,"long":129,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":4.8,"uptime":1},"w_frost_fork":{"near":3.75,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":2,"uptime":1},"w_mire_spitter":{"near":12.38,"boss":4.25,"mobile":5.63,"crowd":9.42,"long":34,"measuredAmmo":84,"guard":0,"knight":1,"control":false,"pellets":2,"hits":6.4,"uptime":0.813953488372093},"w_crypt_repeater":{"near":18.75,"boss":21.25,"mobile":13.75,"crowd":40,"long":620,"measuredAmmo":60,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.4,"uptime":0.7961783439490446},"w_cinder_breaker":{"near":29.25,"boss":22.5,"mobile":11.25,"crowd":24,"long":576,"measuredAmmo":32,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.5,"uptime":0.7373271889400922},"w_storm_spindle":{"near":70,"boss":60,"mobile":26,"crowd":98.67,"long":496,"measuredAmmo":72,"guard":0,"knight":1,"control":false,"pellets":2,"hits":5.6,"uptime":0.7765314926660914},"w_doorbolt_hammer":{"near":0.5,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.55,"uptime":1},"w_last_round_revolver":{"near":9,"boss":9,"mobile":5.25,"crowd":13.5,"long":150,"measuredAmmo":24,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2,"uptime":0.6741573033707865},"w_tripwire_crossbow":{"near":12.5,"boss":2,"mobile":3,"crowd":6.25,"long":16,"measuredAmmo":40,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.8,"uptime":0.7874015748031497},"w_whale_frying_pan":{"near":5.75,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.5,"uptime":1},"w_undertow_horn":{"near":39.38,"boss":39.38,"mobile":39.38,"crowd":131.25,"long":1350,"measuredAmmo":28,"guard":0,"knight":1,"control":true,"pellets":1,"hits":1.8,"uptime":0.7246376811594203},"w_breakwater_sabre":{"near":48.13,"boss":41.25,"mobile":41.25,"crowd":86.92,"long":2143,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":2.15,"uptime":1},"w_moonnight_blessing":{"near":787.5,"boss":787.5,"mobile":753.75,"crowd":652.5,"long":27000,"measuredAmmo":97,"guard":0,"knight":1,"control":false,"pellets":3,"hits":9,"uptime":0.7692307692307693},"w_sig_knight":{"near":36.38,"boss":9.75,"mobile":6.5,"crowd":13,"long":78,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":2,"uptime":1},"w_sig_mage":{"near":81.25,"boss":75,"mobile":33.75,"crowd":76.67,"long":1310,"measuredAmmo":84,"guard":0,"knight":1,"control":true,"pellets":1,"hits":2.6,"uptime":0.8522727272727273},"w_sig_assassin":{"near":77,"boss":68.5,"mobile":31,"crowd":69.33,"long":2240,"measuredAmmo":176,"guard":0,"knight":1,"control":false,"pellets":1,"hits":5.5,"uptime":0.851063829787234},"w_sig_marksman":{"near":110.25,"boss":105,"mobile":105,"crowd":399,"long":4746,"measuredAmmo":28,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.6,"uptime":0.818639798488665},"w_sig_engineer":{"near":66,"boss":63,"mobile":61,"crowd":58.67,"long":896,"measuredAmmo":288,"guard":0,"knight":1,"control":false,"pellets":1,"hits":9,"uptime":0.851063829787234},"w_sig_berserker":{"near":40.63,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.4,"uptime":1},"w_sig_bard":{"near":40.63,"boss":33.38,"mobile":15,"crowd":30.25,"long":411,"measuredAmmo":64,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2,"uptime":0.851063829787234},"w_sig_chef":{"near":61.75,"boss":0,"mobile":0,"crowd":54,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.5,"uptime":1},"w_backstep_pistol":{"near":5.63,"boss":4.88,"mobile":1.88,"crowd":5.5,"long":39,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.9,"uptime":1},"w_salvage_hook":{"near":0.5,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.45,"uptime":1},"w_corner_crossbow":{"near":13,"boss":11,"mobile":7,"crowd":11.33,"long":224,"measuredAmmo":28,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.6,"uptime":0.7575757575757576},"w_ankle_baton":{"near":2.5,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.25,"uptime":1},"w_rescue_flare":{"near":8,"boss":0,"mobile":0,"crowd":3.33,"long":0,"measuredAmmo":20,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.05,"uptime":0.7256894049346879},"w_reel_harpoon":{"near":15,"boss":15,"mobile":13.13,"crowd":13.75,"long":315,"measuredAmmo":20,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.05,"uptime":0.7426661715558857},"w_retreat_compass":{"near":13.5,"boss":11.25,"mobile":6.75,"crowd":10.5,"long":216,"measuredAmmo":24,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.55,"uptime":0.6825938566552902},"w_echo_longbow":{"near":23.5,"boss":26.63,"mobile":14.13,"crowd":55.5,"long":872,"measuredAmmo":27,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.45,"uptime":0.7644529383659818},"w_watchpost_launcher":{"near":35,"boss":37.5,"mobile":32.5,"crowd":36.67,"long":760,"measuredAmmo":16,"guard":0,"knight":1,"control":false,"pellets":1,"hits":0.9,"uptime":0.6843455945252352},"w_crossfire_cannon":{"near":63,"boss":21,"mobile":33,"crowd":58,"long":168,"measuredAmmo":32,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.55,"uptime":0.7257881605806304},"w_yubai":{"near":330,"boss":320.63,"mobile":185.63,"crowd":352.5,"long":14205,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.1,"uptime":1},"w_atropos_jk":{"near":35.75,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":4.3,"uptime":1},"w_dream_cat_star_ring":{"near":828.13,"boss":812.5,"mobile":828.13,"crowd":1145.83,"long":6500,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":3,"hits":7.199999999999999,"uptime":1},"w_crimson_pact_scythe":{"near":58.5,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":3.2,"uptime":1},"w_spring_parasol":{"near":131.25,"boss":122.5,"mobile":78.75,"crowd":140,"long":4060,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.8181818181818181,"uptime":1}});
+  const roleSamples=Object.freeze({"w_trial_hook_knife":{"near":5.63,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":true,"pellets":1,"hits":1.8,"uptime":1},"w_trial_wood_mallet":{"near":6.13,"boss":0,"mobile":0,"crowd":1.25,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1.3333333333333333,"hits":1.5999999999999999,"uptime":1},"w_trial_reed_pipe":{"near":5.25,"boss":6.13,"mobile":2.63,"crowd":6.17,"long":110,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.5,"uptime":1},"w_trial_sling":{"near":6,"boss":6.88,"mobile":6.88,"crowd":12,"long":262,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.8,"uptime":1},"w_trial_rivet":{"near":7.63,"boss":7.25,"mobile":3,"crowd":5.83,"long":117,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":6.2,"uptime":1},"w_trial_moon_sickle":{"near":15,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":1.78,"uptime":1},"w_trial_bell_hammer":{"near":13.75,"boss":0,"mobile":0,"crowd":4.5,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1.5,"hits":1.83,"uptime":1},"w_trial_double_carbine":{"near":11,"boss":9.38,"mobile":5.38,"crowd":11.83,"long":117,"measuredAmmo":48,"guard":0,"knight":1,"control":false,"pellets":2,"hits":4.7,"uptime":0.7614213197969544},"w_trial_frost_dart":{"near":12.75,"boss":12.75,"mobile":7.5,"crowd":13.5,"long":264,"measuredAmmo":72,"guard":0,"knight":1,"control":true,"pellets":1,"hits":2.25,"uptime":0.851063829787234},"w_trial_flare_bow":{"near":12.38,"boss":13.38,"mobile":8.63,"crowd":14.58,"long":423,"measuredAmmo":48,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.55,"uptime":0.8755928493250639},"w_trial_thorn_rapier":{"near":23.5,"boss":0,"mobile":0,"crowd":3.08,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":2,"hits":3.6,"uptime":1},"w_trial_chain_flail":{"near":21,"boss":0,"mobile":0,"crowd":14.67,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":true,"pellets":1.5,"hits":1.77,"uptime":1},"w_trial_prism_rifle":{"near":24,"boss":20,"mobile":12.63,"crowd":19.17,"long":702,"measuredAmmo":68,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.16,"uptime":0.8489812225329604},"w_trial_potion_mortar":{"near":21.75,"boss":19.75,"mobile":14.13,"crowd":52.58,"long":462,"measuredAmmo":28,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.46,"uptime":0.8133860097606321},"w_trial_fork_staff":{"near":20,"boss":13,"mobile":12,"crowd":30,"long":120,"measuredAmmo":52,"guard":0,"knight":1,"control":false,"pellets":2,"hits":3.36,"uptime":0.828658847526772},"w_trial_tide_glaive":{"near":39,"boss":13.5,"mobile":7.88,"crowd":30,"long":351,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":2,"hits":2.92,"uptime":1},"w_trial_mirror_blade":{"near":31,"boss":0,"mobile":6,"crowd":18,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":3,"hits":4.4399999999999995,"uptime":1},"w_trial_volcano":{"near":33.75,"boss":30,"mobile":17.5,"crowd":34.17,"long":660,"measuredAmmo":24,"guard":0,"knight":1,"control":false,"pellets":3,"hits":3.9000000000000004,"uptime":0.7194244604316546},"w_trial_clock_bow":{"near":30,"boss":29,"mobile":13,"crowd":30,"long":777,"measuredAmmo":32,"guard":0,"knight":1,"control":false,"pellets":3,"hits":4.26,"uptime":0.8366450533361222},"w_trial_comet_lantern":{"near":34.38,"boss":26.25,"mobile":26.25,"crowd":43.67,"long":420,"measuredAmmo":56,"guard":0,"knight":1,"control":false,"pellets":1.3333333333333333,"hits":2.333333333333333,"uptime":0.851063829787234},"w_trial_eclipse":{"near":57.13,"boss":0,"mobile":0,"crowd":17.33,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":2,"hits":2.2,"uptime":1},"w_trial_thunder_spear":{"near":57,"boss":23.38,"mobile":14.88,"crowd":58.67,"long":730,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":2,"hits":2.7,"uptime":1},"w_trial_aurora_rail":{"near":51.25,"boss":41,"mobile":41,"crowd":136.58,"long":1804,"measuredAmmo":22,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.25,"uptime":0.7272727272727273},"w_trial_star_grimoire":{"near":47.25,"boss":36.13,"mobile":38.38,"crowd":43.33,"long":289,"measuredAmmo":40,"guard":0,"knight":1,"control":false,"pellets":5,"hits":6.550000000000001,"uptime":0.8267195767195767},"w_trial_dragon_repeater":{"near":51.63,"boss":45.13,"mobile":27.13,"crowd":92.83,"long":908,"measuredAmmo":80,"guard":0,"knight":1,"control":false,"pellets":1,"hits":4.65,"uptime":0.7544322897019993},"w_pistol":{"near":6,"boss":5.5,"mobile":2.5,"crowd":5.67,"long":52,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":3.2,"uptime":1},"w_pistol_bean":{"near":4.5,"boss":4.25,"mobile":1.75,"crowd":4.5,"long":66,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.5,"uptime":1},"w_revolver_pepper":{"near":13,"boss":12,"mobile":6,"crowd":13.33,"long":120,"measuredAmmo":56,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.8,"uptime":0.8760951188986232},"w_smg":{"near":5.25,"boss":5,"mobile":1.75,"crowd":5.17,"long":70,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":6,"uptime":1},"w_smg_sewing":{"near":14.5,"boss":13.75,"mobile":5.25,"crowd":12.83,"long":186,"measuredAmmo":256,"guard":0,"knight":1,"control":false,"pellets":1,"hits":8,"uptime":0.851063829787234},"w_shotgun_rusty":{"near":0.88,"boss":0.25,"mobile":0.13,"crowd":0.58,"long":2,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":4,"hits":5.6,"uptime":1},"w_shotgun_iron":{"near":2.25,"boss":0.5,"mobile":0.5,"crowd":1.5,"long":4,"measuredAmmo":44,"guard":0,"knight":1,"control":false,"pellets":6,"hits":8.399999999999999,"uptime":0.8308157099697885},"w_shotgun_spicy":{"near":7.5,"boss":2,"mobile":2,"crowd":5.5,"long":16,"measuredAmmo":40,"guard":0,"knight":1,"control":false,"pellets":6,"hits":7.199999999999999,"uptime":0.8389261744966443},"w_rifle_walnut":{"near":13.5,"boss":15.75,"mobile":7.5,"crowd":13,"long":498,"measuredAmmo":80,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.5,"uptime":0.851063829787234},"w_rifle_burst":{"near":23.13,"boss":22.5,"mobile":10,"crowd":21.67,"long":855,"measuredAmmo":56,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.7,"uptime":0.8547008547008548},"w_sniper_eye":{"near":36.75,"boss":42,"mobile":26.25,"crowd":112,"long":1260,"measuredAmmo":28,"guard":0,"knight":1,"control":false,"pellets":1,"hits":0.9,"uptime":0.8760951188986232},"w_laser_pen":{"near":25.13,"boss":25.13,"mobile":25.13,"crowd":26,"long":1059,"measuredAmmo":41.99999999999761,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1,"uptime":0.9815950920245399},"w_laser_bath":{"near":68.75,"boss":68.75,"mobile":68.75,"crowd":70.33,"long":2946,"measuredAmmo":41.99999999999761,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1,"uptime":0.9815950920245399},"w_launcher_frog":{"near":24.38,"boss":20.63,"mobile":15,"crowd":18.75,"long":675,"measuredAmmo":44,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.4,"uptime":0.8136094674556213},"w_rocket_double":{"near":57.75,"boss":54,"mobile":42.75,"crowd":139,"long":1764,"measuredAmmo":36,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.1,"uptime":0.819672131147541},"w_bow":{"near":5.63,"boss":5.63,"mobile":5.63,"crowd":18.75,"long":261,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.6,"uptime":1},"w_staff":{"near":4.75,"boss":4.25,"mobile":2.25,"crowd":4.67,"long":72,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.5,"uptime":1},"w_staff_homing":{"near":22,"boss":20.88,"mobile":20.88,"crowd":20,"long":527,"measuredAmmo":96,"guard":0,"knight":1,"control":false,"pellets":1,"hits":3,"uptime":0.851063829787234},"w_sword":{"near":0.75,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":2.5,"uptime":1},"w_knife_swift":{"near":0.25,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":5.5,"uptime":1},"w_rapier_parry":{"near":2,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":2.2,"uptime":1},"w_hammer_night":{"near":16.25,"boss":2.5,"mobile":2.5,"crowd":6.67,"long":20,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.2,"uptime":1},"w_boomerang_nana":{"near":7.5,"boss":7,"mobile":2.5,"crowd":6.67,"long":164,"measuredAmmo":64,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2,"uptime":0.851063829787234},"w_spray_bug":{"near":11.38,"boss":0,"mobile":0,"crowd":2.92,"long":0,"measuredAmmo":192,"guard":0,"knight":1,"control":false,"pellets":1,"hits":6,"uptime":0.851063829787234},"w_gun_dice":{"near":21,"boss":14.13,"mobile":7.5,"crowd":31.67,"long":338,"measuredAmmo":80,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.5,"uptime":0.851063829787234},"w_gun_rainbow":{"near":29.63,"boss":22,"mobile":15.88,"crowd":31.75,"long":205,"measuredAmmo":72,"guard":0,"knight":1,"control":false,"pellets":3,"hits":6.6000000000000005,"uptime":0.8364312267657993},"w_gatling_fan":{"near":59,"boss":56,"mobile":22,"crowd":70,"long":448,"measuredAmmo":320,"guard":0,"knight":1,"control":false,"pellets":1,"hits":10,"uptime":0.851063829787234},"w_xbow_repeater":{"near":5.75,"boss":4.5,"mobile":2.5,"crowd":6.17,"long":39,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":3,"hits":6.6000000000000005,"uptime":1},"w_banner_protest":{"near":0.13,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":1.6,"uptime":1},"w_flamethrower_doudou":{"near":12,"boss":0,"mobile":0,"crowd":1.33,"long":0,"measuredAmmo":288,"guard":0,"knight":1,"control":false,"pellets":1,"hits":9,"uptime":0.851063829787234},"w_freezer_yueping":{"near":10,"boss":9.5,"mobile":5,"crowd":9,"long":124,"measuredAmmo":84,"guard":0,"knight":1,"control":true,"pellets":1,"hits":2.6,"uptime":0.8522727272727273},"w_plasma_zapper":{"near":26.25,"boss":22.5,"mobile":20,"crowd":21.67,"long":760,"measuredAmmo":76,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.4,"uptime":0.8147512864493996},"w_mop_master":{"near":13,"boss":2.63,"mobile":1.75,"crowd":5.25,"long":21,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.8,"uptime":1},"w_shuriken_ninja":{"near":22,"boss":22.75,"mobile":14,"crowd":40.42,"long":803,"measuredAmmo":96,"guard":0,"knight":1,"control":false,"pellets":1,"hits":3,"uptime":0.851063829787234},"w_railgun_magnet":{"near":60,"boss":60,"mobile":60,"crowd":227,"long":2328,"measuredAmmo":21,"guard":0,"knight":1,"control":false,"pellets":1,"hits":0.9,"uptime":0.8120649651972157},"w_clockwork_gatling":{"near":62.25,"boss":57,"mobile":22.5,"crowd":68.5,"long":486,"measuredAmmo":360,"guard":0,"knight":1,"control":false,"pellets":1,"hits":12,"uptime":0.8426966292134832},"w_candy_blaster":{"near":52,"boss":48,"mobile":30,"crowd":108,"long":1328,"measuredAmmo":104,"guard":0,"knight":1,"control":false,"pellets":1,"hits":3.2,"uptime":0.8530183727034121},"w_blade_yokai":{"near":55.13,"boss":18.38,"mobile":18.38,"crowd":38.5,"long":147,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":2.2,"uptime":1},"w_warhammer_thunder":{"near":50.5,"boss":0,"mobile":0,"crowd":42,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1,"uptime":1},"w_saber_void":{"near":64.13,"boss":47.25,"mobile":42,"crowd":61.25,"long":378,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":3,"uptime":1},"w_carbine_brass":{"near":12,"boss":12,"mobile":7,"crowd":12.33,"long":164,"measuredAmmo":48,"guard":0,"knight":1,"control":false,"pellets":1,"hits":4,"uptime":0.6976744186046512},"w_shotgun_popcorn":{"near":5.63,"boss":1.25,"mobile":1.25,"crowd":3.75,"long":10,"measuredAmmo":8,"guard":0,"knight":1,"control":false,"pellets":5,"hits":9,"uptime":0.40983606557377045},"w_rifle_rivet":{"near":31.88,"boss":31.88,"mobile":18.75,"crowd":90,"long":495,"measuredAmmo":32,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.8,"uptime":0.6269592476489029},"w_wand_mint":{"near":10,"boss":9.5,"mobile":6,"crowd":8.67,"long":168,"measuredAmmo":40,"guard":0,"knight":1,"control":true,"pellets":1,"hits":2.8,"uptime":0.7183908045977011},"w_staff_hearth":{"near":20.88,"boss":17.88,"mobile":9.75,"crowd":16.25,"long":348,"measuredAmmo":24,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.6,"uptime":0.6756756756756757},"w_staff_evenstar":{"near":52,"boss":48,"mobile":48,"crowd":74.67,"long":672,"measuredAmmo":32,"guard":0,"knight":1,"control":false,"pellets":2,"hits":4.4,"uptime":0.6568144499178982},"w_moss_carbine":{"near":4.75,"boss":4.63,"mobile":2.25,"crowd":4.42,"long":129,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":4.8,"uptime":1},"w_frost_fork":{"near":3.75,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":2,"uptime":1},"w_mire_spitter":{"near":12.38,"boss":4.25,"mobile":5.63,"crowd":9.42,"long":34,"measuredAmmo":84,"guard":0,"knight":1,"control":false,"pellets":2,"hits":6.4,"uptime":0.813953488372093},"w_crypt_repeater":{"near":18.75,"boss":21.25,"mobile":13.75,"crowd":40,"long":620,"measuredAmmo":60,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.4,"uptime":0.7961783439490446},"w_cinder_breaker":{"near":29.25,"boss":22.5,"mobile":11.25,"crowd":24,"long":576,"measuredAmmo":32,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.5,"uptime":0.7373271889400922},"w_storm_spindle":{"near":70,"boss":60,"mobile":26,"crowd":98.67,"long":496,"measuredAmmo":72,"guard":0,"knight":1,"control":false,"pellets":2,"hits":5.6,"uptime":0.7765314926660914},"w_doorbolt_hammer":{"near":0.5,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.55,"uptime":1},"w_last_round_revolver":{"near":9,"boss":9,"mobile":5.25,"crowd":13.5,"long":150,"measuredAmmo":24,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2,"uptime":0.6741573033707865},"w_tripwire_crossbow":{"near":12.5,"boss":2,"mobile":3,"crowd":6.25,"long":16,"measuredAmmo":40,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.8,"uptime":0.7874015748031497},"w_whale_frying_pan":{"near":5.75,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.5,"uptime":1},"w_undertow_horn":{"near":39.38,"boss":39.38,"mobile":39.38,"crowd":131.25,"long":1350,"measuredAmmo":28,"guard":0,"knight":1,"control":true,"pellets":1,"hits":1.8,"uptime":0.7246376811594203},"w_breakwater_sabre":{"near":48.13,"boss":41.25,"mobile":41.25,"crowd":86.92,"long":2143,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":2.15,"uptime":1},"w_moonnight_blessing":{"near":787.5,"boss":787.5,"mobile":753.75,"crowd":652.5,"long":27000,"measuredAmmo":97,"guard":0,"knight":1,"control":false,"pellets":3,"hits":9,"uptime":0.7692307692307693},"w_sig_knight":{"near":36.38,"boss":9.75,"mobile":6.5,"crowd":13,"long":78,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":2,"uptime":1},"w_sig_mage":{"near":81.25,"boss":75,"mobile":33.75,"crowd":76.67,"long":1310,"measuredAmmo":84,"guard":0,"knight":1,"control":true,"pellets":1,"hits":2.6,"uptime":0.8522727272727273},"w_sig_assassin":{"near":77,"boss":68.5,"mobile":31,"crowd":69.33,"long":2240,"measuredAmmo":176,"guard":0,"knight":1,"control":false,"pellets":1,"hits":5.5,"uptime":0.851063829787234},"w_sig_marksman":{"near":110.25,"boss":105,"mobile":105,"crowd":399,"long":4746,"measuredAmmo":28,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.6,"uptime":0.818639798488665},"w_sig_engineer":{"near":66,"boss":63,"mobile":61,"crowd":58.67,"long":896,"measuredAmmo":288,"guard":0,"knight":1,"control":false,"pellets":1,"hits":9,"uptime":0.851063829787234},"w_sig_berserker":{"near":40.63,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.4,"uptime":1},"w_sig_bard":{"near":40.63,"boss":33.38,"mobile":15,"crowd":30.25,"long":411,"measuredAmmo":64,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2,"uptime":0.851063829787234},"w_sig_chef":{"near":61.75,"boss":0,"mobile":0,"crowd":54,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.5,"uptime":1},"w_backstep_pistol":{"near":5.63,"boss":4.88,"mobile":1.88,"crowd":5.5,"long":39,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.9,"uptime":1},"w_salvage_hook":{"near":0.5,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.45,"uptime":1},"w_corner_crossbow":{"near":13,"boss":11,"mobile":7,"crowd":11.33,"long":224,"measuredAmmo":28,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.6,"uptime":0.7575757575757576},"w_ankle_baton":{"near":2.5,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.25,"uptime":1},"w_rescue_flare":{"near":8,"boss":0,"mobile":0,"crowd":3.33,"long":0,"measuredAmmo":20,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.05,"uptime":0.7256894049346879},"w_reel_harpoon":{"near":15,"boss":15,"mobile":13.13,"crowd":13.75,"long":315,"measuredAmmo":20,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.05,"uptime":0.7426661715558857},"w_retreat_compass":{"near":13.5,"boss":11.25,"mobile":6.75,"crowd":10.5,"long":216,"measuredAmmo":24,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.55,"uptime":0.6825938566552902},"w_echo_longbow":{"near":23.5,"boss":26.63,"mobile":14.13,"crowd":55.5,"long":872,"measuredAmmo":27,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.45,"uptime":0.7644529383659818},"w_watchpost_launcher":{"near":35,"boss":37.5,"mobile":32.5,"crowd":36.67,"long":760,"measuredAmmo":16,"guard":0,"knight":1,"control":false,"pellets":1,"hits":0.9,"uptime":0.6843455945252352},"w_crossfire_cannon":{"near":63,"boss":21,"mobile":33,"crowd":58,"long":168,"measuredAmmo":32,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.55,"uptime":0.7257881605806304},"w_yubai":{"near":330,"boss":320.63,"mobile":185.63,"crowd":352.5,"long":14205,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":2.1,"uptime":1},"w_atropos_jk":{"near":35.75,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":1,"knight":1.3,"control":false,"pellets":1,"hits":4.3,"uptime":1},"w_dream_cat_star_ring":{"near":828.13,"boss":812.5,"mobile":828.13,"crowd":1145.83,"long":6500,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":3,"hits":7.199999999999999,"uptime":1},"w_crimson_pact_scythe":{"near":58.5,"boss":0,"mobile":0,"crowd":0,"long":0,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":3.2,"uptime":1},"w_spring_parasol":{"near":131.25,"boss":122.5,"mobile":78.75,"crowd":140,"long":4060,"measuredAmmo":0,"guard":0,"knight":1,"control":false,"pellets":1,"hits":1.8181818181818181,"uptime":1},"w_lanyu_tide_spear":{"near":17.96,"boss":0.0,"mobile":0.0,"crowd":0.0,"long":0.0,"knight":1.3,"hits":0.125,"measuredAmmo":0,"uptime":1,"guard":1,"pellets":1,"control":false},"w_cat_paw":{"near":435.66,"boss":381.01,"mobile":342.11,"crowd":624.98,"long":16660.15,"knight":1.3,"hits":4,"measuredAmmo":0,"uptime":1,"guard":1,"pellets":1,"control":true},"w_whaleoil_sprayer":{"near":10.4,"boss":3.6,"mobile":4.7,"crowd":7.9,"long":28.5,"measuredAmmo":96,"guard":0,"knight":1,"control":false,"pellets":1,"hits":3,"uptime":0.8465608465608465},"w_tide_gong":{"near":21.7,"boss":4.4,"mobile":2.9,"crowd":8.8,"long":35,"measuredAmmo":0,"guard":0,"knight":1.3,"control":false,"pellets":1,"hits":1.8,"uptime":1},"w_whalefall_cannon":{"near":72.4,"boss":62,"mobile":30,"crowd":102,"long":513,"measuredAmmo":40,"guard":0,"knight":1,"control":false,"pellets":1,"hits":4.2,"uptime":0.7147978140490262},});
   // Offline measurements are per weapon and per task, not a rating.
   const roleFloor=(floor)=>({boss:floor>=28?36:floor>=14?23:floor>=7?13:5,
     crowd:floor>=28?61:floor>=14?42:floor>=7?23:10,free:floor>=25?16:floor>=12?11:4});
@@ -777,25 +811,91 @@
     return choices.sort((a,b)=>b.value-a.value)[0];
   }
   function chooseReplacement(G,p,w,observed){
-    if(G.st.trial)return trialReplacement(G,p,w);
-    const proposed=baseReplacement(G,p,w,observed);
-    if(p.weapons.length<2||!p.weapons.some(z=>z.forgeRolls?.length))return proposed;
-    // Compare permanent capability with magazines replenished. Low ammo is temporary.
-    const replenish=z=>({...z,ammo:z.mag,reserve:z.reserveMax});
-    const held=p.weapons.map(replenish),before=hardPairValue(G,p,held,observed);
+    const proposed=G.st.trial?trialReplacement(G,p,w):baseReplacement(G,p,w,observed);
+    if(p.weapons.length<2 || proposed.value<=0)return proposed;
+    const full=z=>({...z,ammo:z.mag,reserve:z.reserveMax});
+    const held=p.weapons.map(full);
+    const score=list=>(G.st.trial?trialKit(G,p,list):hardPairValue(G,p,list,observed))+
+      (pairRoles(G,p,list).complemented?6:0);
+    const before=score(held);
     return held.map((old,index)=>{
-      const next=held.slice();next[index]=replenish(w);
-      const rolls=old.forgeRolls?.length||0;
-      const margin=rolls?Math.max(10,before*(.22+Math.min(rolls,6)*.07)):0;
-      const gain=hardPairValue(G,p,next,observed)-before;
-      const value=index===proposed.index?Math.min(proposed.value,gain):gain;
+      const rolls=old.forgeRolls?.length||0,other=held[1-index];
+      if(rolls>=G.forgeLimit(old)||w.id===other.id||old.id===bookId&&w.id!==bookId)
+        return {index,value:-Infinity};
+      const next=held.slice();next[index]=full(w);
+      const gain=score(next)-before;
+      const margin=rolls?Math.max(8,before*(.17+.1*rolls)):0;
+      const roleGain=Number(pairRoles(G,p,next).complemented)-Number(pairRoles(G,p,held).complemented);
+      const value=index===proposed.index&&!rolls?proposed.value+6*roleGain:Math.min(gain,proposed.value+6*roleGain);
+      // If the planned slot is protected, keep the other slot's essential reserve too.
+      if(index!==proposed.index && (supplyFree(G,old)&&!next.some(z=>supplyFree(G,z))||gain<=0))
+        return {index,value:-Infinity};
       return {index,value:value-margin};
     }).sort((a,b)=>b.value-a.value)[0];
   }
+  // Score the actual event effects. Unrecognized or costly risks can always be declined.
+  function wanderChoice(G,it) {
+    const s=G.st,p=s.p,options=G.wanderRoom.info(it).options;
+    const leave=options.length-1, choices=G.wanderEventEffects?.[it.event.id];
+    if(!choices)return {index:leave,value:0};
+    const held=p.weapons[p.wi],missing=p.maxHp-p.hp;
+    const stock=p.weapons.filter(w=>G.usesAmmo(w)).reduce((n,w)=>Math.max(n,1-(w.ammo+w.reserve)/Math.max(1,w.mag+w.reserveMax)),0);
+    const weak=p.weapons.length<2||!p.weapons.some(w=>coreWeapon(G,p,w));
+    function value(effect){
+      const [kind,a,b,c]=effect;
+      switch(kind){
+        case 'coin':return a;
+        case 'coinRoll':return (a+b)/2;
+        case 'pay':return -(a+(s.coins-a<65?20:0));
+        case 'heal':return Math.min(a,missing)*(p.hp<=3?80:35);
+        case 'energy':return 30*(1-p.energy/p.maxEnergy);
+        case 'ammo':return stock*65;
+        case 'weapon':return (weak?17:6)*(a+b)/2;
+        case 'buff':return a*(30+8*(Array.isArray(b)?Math.min(...b):b||1));
+        case 'forge':return held&&coreWeapon(G,p,held)?(a+(b||a))*1.8:-Infinity;
+        case 'mod':{
+          if(a==='maxHpAdd')return b*60;
+          if(a==='maxEnergyAdd')return b*2;
+          if(a==='pierceAdd'||a==='bounceAdd')return b*28;
+          if(a==='critAdd')return b*400;
+          if(['dmgMul','fireRateMul','bulletSpeedMul','moveSpeedMul'].includes(a))return (b-1)*(a==='moveSpeedMul'?540:400);
+          return -Infinity;
+        }
+        case 'toss':{
+          const branch=xs=>xs.reduce((total,e)=>total+value(e),0);
+          return a*branch(b)+(1-a)*branch(c||[]);
+        }
+        case 'removeFlaw':return 22;
+        case 'chest':return weak?58:36;
+        case 'deed':return 1;
+        default:return -Infinity;
+      }
+    }
+    let best={index:leave,value:0};
+    choices.forEach((effects,index)=>{
+      if(!options[index]?.action)return;
+      const score=effects.reduce((total,e)=>total+value(e),0);
+      if(score>best.value)best={index,value:score};
+    });
+    return best;
+  }
+
   function coreWeapon(G,p,w){
-    const role=weaponRole(G,p,G.mkWeapon(w.id)),target=roleFloor(Math.max(14,G.st.floorNum));
-    return role.boss>=target.boss || role.crowd>=target.crowd ||
-      role.near>=target.boss*1.35 && (role.guard||w.def.activeSkill||p.hero.mods?.thorns);
+    if(w.def.noForge)return false;
+    const fresh=G.mkWeapon(w.id),r=weaponRole(G,p,fresh);
+    const fallback=trialRole(G,p,fresh);
+    const floor=G.st.trial?G.st.floorNum*5:G.st.floorNum;
+    const target=roleFloor(Math.max(28,floor));
+    const single=Math.max(r.moving,r.boss*.83,roleSamples[w.id]?0:fallback.output*.85);
+    const crowd=Math.max(r.crowd,r.control?single*1.3:0);
+    return w.id===bookId&&p.weapons.length===2 || single>=target.boss ||
+      crowd>=target.crowd || r.guard&&r.near>=target.boss*1.6;
+  }
+  function canFundForge(G,p,price){
+    if(G.expedition.currency('weaponForge')==='forge')
+      return (G.st.trial||G.st.challengeWallet).forge>=price;
+    const bank=p.ai?p.ai.coins:G.st.coins;
+    return price<=bank*.25 && bank-price>=Math.max(60,G.floorServicePrice('wishingWell'));
   }
   function universalTalent(p,def){
     const m=def.mods||{};
@@ -861,10 +961,11 @@
     }).sort((a,b)=>b.gain-a.gain)[0];
   }
   function forgeInvestment(G,p,observed,price,used){
+    if(!canFundForge(G,p,price))return null;
     if(G.st.trial||G.st.challengeWallet?.forge){
       const s=G.st;
       if((s.trial||s.challengeWallet).forge<price)return null;
-      return p.weapons.map((w,i)=>({w,i,choice:trialForge(G,p,w)}))
+      return p.weapons.map((w,i)=>({w,i,choice:coreWeapon(G,p,w)?trialForge(G,p,w):null}))
         .filter(r=>r.choice?.gain>0).sort((a,b)=>b.choice.gain-a.choice.gain)[0]||null;
     }
     if(G.bonusBoss&&G.st.difficulty==='hard')return chapterForge(G,p,observed,price,used);
@@ -984,7 +1085,16 @@
     const endurance=Math.min(3,(p.hp+p.armor)/18)*Math.min(1,(p.hp+p.armor)/Math.max(1,p.maxHp*.65));
     const strength=((strengths[0]||0)+.15*(strengths[1]||0))*endurance;
     // Conservative readiness cutoffs for the three final-boss tiers.
-    for(const [tier,cutoff] of [[3,1500],[2,850],[1,480]])if(strength>=cutoff)return tier;
+    // The optional arena can draw seven different bosses. Estimate whether
+    // the loadout can sustain a fight after its opening magazine and shields.
+    const dodge=cap(p.mods.dodge||0,0,.90);
+    const effectiveLife=(p.hp+p.armor)*(p.mods.reviveOnce>0?1.4:1)/Math.max(.10,1-dodge);
+    const stocked=p.weapons.some(w=>!G.usesAmmo(w)&&!(w.def.energyCost>0)||
+      G.usesAmmo(w)&&w.ammo+w.reserve>=w.mag*1.5);
+    const heals=p.mods.vamp>0||p.weapons.some(w=>w.id===bookId||w.id==='w_spring_parasol');
+    for(const [tier,cutoff,survival] of [[3,1500,125],[2,850,86],[1,480,55]]){
+      if(strength>=cutoff&&effectiveLife*(heals?1.15:1)>=survival&&stocked)return tier;
+    }
     return 0;
   }
   function trialKit(G,p,list){
@@ -1026,7 +1136,7 @@
       return value>=12?130+Math.min(85,value):0;
     }
     if(item.type==='weapon'){
-      const w=G.mkWeapon(item.def.id),gain=trialReplacement(G,p,w).value;
+      const w=G.mkWeapon(item.def.id),gain=chooseReplacement(G,p,w,new Map()).value;
       if(p.weapons.length<2&&trialRole(G,p,w).output<4)return 0;
       return gain>2?145+Math.min(56,gain):0;
     }
@@ -1465,6 +1575,24 @@
         x=nx;y=ny;return {x,y};
       })};
     });
+    // Only move away from a barrel if a live shot is already on course
+    // to hit it. Intact cover remains usable in a quiet corridor.
+    const armedBarrels=[];
+    if(!s.boss && s.bullets.length){
+      for(const pr of s.props){
+        if(!pr.explosive||pr.dead||dist(pr,p)>75)continue;
+        let due=Infinity;
+        for(const b of s.bullets){
+          if(b.dead||b.speed<=0)continue;
+          const dx=pr.x-b.x,dy=pr.y-b.y,ux=Math.cos(b.ang),uy=Math.sin(b.ang);
+          const along=dx*ux+dy*uy;
+          if(along<0||along>b.speed*.45||Math.abs(dx*uy-dy*ux)>(pr.r||6)+(b.size||2))continue;
+          if(!G.los(b.x,b.y,pr.x,pr.y))continue;
+          due=Math.min(due,(b.delay||0)+along/b.speed);
+        }
+        if(due<Infinity)armedBarrels.push({pr,due});
+      }
+    }
     const fields=s.misc.filter(z=>!z.dead&&z.dmg>0&&['zone','bossField','xcSweep','crateTrap','beam'].includes(z.kind)&&z.team!=='p'&&dist(z,p)<(z.len||z.length||140)+85);
     const beams=new Map();
     const tightSweep=s.boss?.def.id==='boss9'&&p.hp+p.armor<=4&&p.shieldT<.20&&
@@ -1500,7 +1628,7 @@
       const elapsed=c.t+t-f.time;
       return elapsed>=0&&elapsed<=f.duration&&!f.touched.has(p)?[{shape:f.shape(elapsed/f.duration),damage:f.damage}]:[];
     }))):null;
-    return {shots,fields,beams,trialHazards,lunar:lunarTrajectories(s,steps),steps,arena:arenaForecast(G,s,p,steps,fields),solid:collisionFrame(G,s)};
+    return {armedBarrels,shots,fields,beams,trialHazards,lunar:lunarTrajectories(s,steps),steps,arena:arenaForecast(G,s,p,steps,fields),solid:collisionFrame(G,s)};
   }
   function danger(G,s,p,foes,velocity,projection,v,turn,stop){
     let x=p.x,y=p.y,old=0,score=0,hits=0,blocked=0,peak=0;
@@ -1556,6 +1684,12 @@
           const frac=cap(-(ax*dx+ay*dy)/(dx*dx+dy*dy||1),0,1);
           risk+=weight(hypot(ax+dx*frac,ay+dy*frac),b.r+1,b.dmg);
         }else risk+=weight(hypot(x-q.x,y-q.y),b.r+1,b.dmg);
+      }
+      for(const {pr,due} of projection.armedBarrels){
+        if(due>=t-dt&&due<=t){
+          const u=cap((due-t+dt)/dt,0,1);
+          risk+=weight(hypot(px+(x-px)*u-pr.x,py+(y-py)*u-pr.y),p.r+31,3);
+        }
       }
       let firstPressure=0,secondPressure=0;
       for(const f of nearby){
@@ -1926,13 +2060,14 @@
         if(score<best){best=score;index=i;}
       }
       return index<0?null:{...first(index,pos(index)),end:pos(index),index};
-    },firing(o,r,melee,shift,excluded,throughProps){
+    },firing(o,r,melee,shift,excluded,throughProps,lane){
       let score=Infinity,j=-1;
       for(const i of q){
         if(shift&&dep[i]<3||excluded?.has(i))continue;
         const z=pos(i),d=dist(o,z);
         if(d>r||d<(o.r||7)+p.r+2||avoid.some(a=>dist(a,z)<49))continue;
         if(!(melee||throughProps?G.los(z.x,z.y,o.x,o.y):clearShot(G,z.x,z.y-2,o.x,o.y)))continue;
+        if(lane&&!lane(z))continue;
         const cost=dep[i]+d*(melee?.08:.018);
         if(cost<score){j=i;score=cost;}
       }
@@ -1962,7 +2097,76 @@
       return first(i,goal);
     }};
   }
+  function recoverShotClear(G,a,x,y,e){
+    if(a.type==='melee'||a.beam)return G.los(x,y,e.x,e.y);
+    const dy=e.y-y+2, dx=e.x-x, len=Math.hypot(dx,dy);
+    if(!len)return true;
+    const b={x,y,team:'p',size:a.bSize||2};
+    // Ordinary rounds start eight pixels in front of the player. Use the
+    // engine's circle/rectangle collision: a centerline can clip an ice pillar.
+    for(let n=8;n<len-(e.r||5);n+=3){
+      b.x=x+dx*n/len;b.y=y-2+dy*n/len;
+      if(G.tileAt(b.x,b.y)!==1||bulletProp(G.st,b))return false;
+    }
+    return true;
+  }
+  function recoverRoomAttack(G,p,foes,input,watch,lastHit,velocity) {
+    const s=G.st,now=s.time;
+    if(!s.curRoom?.active||s.boss&&!s.boss.dead||!foes.length||now-lastHit<22||
+       p.weaponCast||p.weaponThrust||p.bossPush||p.dashT>0||input.act)return input;
+    if(watch.route?.e&&watch.targetLife>watch.route.e.hp){watch.blocked?.clear();watch.at=now;}
+    watch.targetLife=watch.route?.e?.hp;
+    if(watch.room!==s.curRoom||watch.lastHit!==lastHit){
+      Object.assign(watch,{room:s.curRoom,lastHit,until:0,route:null,blocked:new Set(),spot:null,at:now});
+    }
+    if(now>=watch.until||!watch.route||watch.route.e.dead){
+      const nav=grid(G,p),rows=[];
+      const roomFoes=foes.filter(e=>!e.dead&&e.room===s.curRoom);
+      const natives=roomFoes.filter(e=>!e.summoned);
+      for(const e of (natives.length?natives:roomFoes).sort((a,b)=>dist(p,a)-dist(p,b)).slice(0,5)){
+        for(let i=0;i<p.weapons.length;i++){
+          const w=p.weapons[i],a=w.def;
+          if(G.usesAmmo(w)?w.ammo+w.reserve<=0:p.energy<(a.energyCost||0)*p.mods.energyCostMul)continue;
+          const melee=closeCombat(a),r=Math.min(180,rangeOf(a)*.86+(melee?e.r*.7:0));
+          const route=nav.firing(e,r,melee,false,watch.blocked,!!a.beam,z=>recoverShotClear(G,a,z.x,z.y,e));
+          if(!route)continue;
+          const value=weapon(G,p,w,dist(route.end,e),true,e.r);
+          rows.push({e,i,route,rank:route.n+(i===p.wi?0:2)+(melee&&e.touchDmg>0?5:0)-Math.min(5,Math.max(0,value)*.04)});
+        }
+      }
+      watch.route=rows.sort((a,b)=>a.rank-b.rank)[0];
+      watch.until=now+.18;
+      if(!watch.route){if(watch.blocked.size)watch.blocked.clear();return input;}
+      const spot=watch.route.route.index;
+      if(spot!==watch.spot){watch.spot=spot;watch.at=now;}
+      else if(now-watch.at>2.8){watch.blocked.add(spot);watch.until=0;watch.at=now;}
+    }
+    const plan=watch.route;if(!plan)return input;
+    const {e,i,route}=plan,w=p.weapons[i],a=w.def;
+    if(s.bullets.some(b=>b.team==='e'&&!b.dead&&dist(p,b)<48)||
+       s.misc.some(z=>!z.dead&&z.team!=='p'&&z.dmg>0&&dist(p,z)<(z.r||0)+26))return input;
+    if(p.wi!==i)return {...input,swap:true,fire:false,fireTap:false};
+    const melee=closeCombat(a),d=dist(p,e),v=velocity.get(e)||{x:0,y:0};
+    const clear=melee?directSwing(G,a,p,e):recoverShotClear(G,a,p.x,p.y,e);
+    const ready=clear&&d<rangeOf(a)*.95+(melee?e.r:0);
+    const lead=a.beam||melee?0:Math.min(.45,d/(a.bSpeed||180))*.80;
+    let mv=input.mv;
+    if(!ready||watch.blocked.has(route.index)||route.n>0){
+      const wp=route.point,delta=dist(p,wp);
+      if(delta>.4){
+        const proposed=unit(wp.x-p.x,wp.y-p.y);
+        const contact=foes.some(z=>z.touchDmg>0&&dist(p,z)<p.r+z.r+8&&
+          proposed.x*(z.x-p.x)+proposed.y*(z.y-p.y)>0);
+        if(!contact)mv=proposed;
+      }
+    }
+    const fire=ready?(a.charge?p.charge<.99999:a.auto||a.beam||!p._heldFire):a.charge&&p.charge>=0;
+    return {...input,mv,swap:false,aim:Math.atan2(e.y+v.y*lead-p.y+(melee?0:2),e.x+v.x*lead-p.x),
+      fire,fireTap:fire&&!p._heldFire,reload:G.usesAmmo(w)&&w.ammo===0&&w.reserve>0};
+  }
+
   function controller(G) {
+    const roomRecovery={};
     let when=-1, floor, goal, move={x:0,y:0}, swapAt=-10, actAt=-10, enemy, reason='';
     let exitMap=null,portalAt=null,exitOnly=false,exitLoot=null,skippedCoins=new WeakSet();
     let extraApproach=null,extraRooms=new Set(),unreachableExtras=new Set();
@@ -2014,7 +2218,14 @@
       }
       const strictRail=rail&&observedMap===s.map&&t<railCarefulUntil;
       const beamLike=a.beam||rail&&!strictRail;
-      const visible=foes.filter(e=>directSwing(a,p,e)||(melee||beamLike?G.los(p.x,p.y,e.x,e.y):clearShot(G,p.x,p.y-2,e.x,e.y)));
+      // An enemy in an adjoining room cannot release the current room's lock.
+      if(s.curRoom?.active && s.doorsLocked.size){
+        for(let i=foes.length-1;i>=0;i--){
+          const e=foes[i];
+          if(e.room && e.room!==s.curRoom && G.roomAt(e.x,e.y)!==s.curRoom)foes.splice(i,1);
+        }
+      }
+      const visible=foes.filter(e=>directSwing(G,a,p,e)||(melee||beamLike?G.los(p.x,p.y,e.x,e.y):clearShot(G,p.x,p.y-2,e.x,e.y)));
       const exp=a.explosive||(['w_warhammer_thunder','w_undertow_horn'].includes(a.id)?29:0);
       const oneShot=G.weaponDamage(p,a,a.dmg||1)*(a.charge?2.5:1);
       const singleTarget=a.beam||a.id==='w_railgun_magnet';
@@ -2058,7 +2269,7 @@
           if(e.boss)continue;
           const d=dist(p,e);
           const supplyRange=lateResupply&&!a.explosive&&(a.spreadDeg||0)<=8?176:112;
-          if(melee?!directSwing(a,p,e):d>=Math.min(supplyRange,rangeOf(a)*.89)||a.explosive&&d<49)continue;
+          if(melee?!directSwing(G,a,p,e):d>=Math.min(supplyRange,rangeOf(a)*.89)||a.explosive&&d<49)continue;
           const damage=G.weaponDamage(p,a,effectiveBase(a,d,e.r),a.charge?2.6:1);
           const cost=e.hp/Math.max(1,damage*(a.beam?(a.forgeRateMul||1)/(a.fireRate||6):(lateResupply?supplyPellets(a):(a.bullets||1))*.74));
           const canAfford=!G.usesAmmo(w)||w.ammo+w.reserve>=Math.ceil(cost);
@@ -2120,7 +2331,7 @@
         const threatening=e=>e.touchDmg>=Math.max(2,p.armor)&&!e.status.freeze?.t&&
           ['chase','charge'].includes(e.def.ai?.move)&&dist(p,e)<(e.state==='dash'?79:58);
         const clean=e=>{
-          if(a.type==='melee')return directSwing(a,p,e);
+          if(a.type==='melee')return directSwing(G,a,p,e);
           if((a.spreadDeg||0)>14||(a.bullets||1)>1&&!a.beam)return false;
           const dx=e.x-p.x,dy=e.y-p.y+2,range=hypot(dx,dy);
           if(!clearShot(G,p.x,p.y-2,e.x,e.y))return false;
@@ -2142,7 +2353,7 @@
         // A ready swing can push a threat out of contact range before the next dodge update.
         const impact=e=>{
           const d=dist(p,e),reach=p.r+e.r+1;
-          if(d>reach+7||e.touchDmg<=p.armor||e.status.freeze?.t>.08||!directSwing(a,p,e))return Infinity;
+          if(d>reach+7||e.touchDmg<=p.armor||e.status.freeze?.t>.08||!directSwing(G,a,p,e))return Infinity;
           const ai=e.def.ai?.move;
           if(ai!=='chase'&&e.state!=='dash')return Infinity;
           const away=unit(e.x-p.x,e.y-p.y);
@@ -2422,7 +2633,11 @@
         const dataPrefersOwn=boss&&ws?.time>=5&&os?.time>=5&&ws.damage/ws.time>(os.damage/os.time)*1.05;
         const rescueSwap=stalled&&t-lastDamage>7&&t>swapAt+6&&alt>0&&
           (!pick||d>rangeOf(a)*.86||other.def.id!==w.id&&t-lastDamage>13);
-        if(forceRanged||rescueSwap||testOther||compare||(!dataPrefersOwn&&!avoidClose&&close&&alt>Math.max(0,own)*(boss?1.17:1.44)+1)||
+        const readyBackup=pick && w.reloadT>.40 && G.usesAmmo(w) && w.ammo<1 &&
+          (!G.usesAmmo(other)||other.ammo>=1) && !other.reloadT && alt>1 &&
+          d<rangeOf(other.def)+(other.def.type==='melee'?(pick.r||6):0) &&
+          (!closeCombat(other.def)||d>p.r+pick.r+3);
+        if(readyBackup||forceRanged||rescueSwap||testOther||compare||(!dataPrefersOwn&&!avoidClose&&close&&alt>Math.max(0,own)*(boss?1.17:1.44)+1)||
           (!close&&goal?.type==='weapon'&&goal.replace!==p.wi)){
           swap=true;swapAt=t;
         }
@@ -2812,10 +3027,12 @@
           }
           const precision=(edge&&way===edge)||(firingPlan?.gate&&way===fixedPosition);
           const step=way&&dist(p,way)>(precision?.18:1)?unit(way.x-p.x,way.y-p.y):null;
-          const testStep=step&&(stalled||firingPlan?.nativeOnly||elderLane)&&(!evade||elderLane)?
+          const advancingBlind=step && !visible.length && way===chase && !fieldWay && !refuge;
+          const testStep=step&&(advancingBlind||stalled||firingPlan?.nativeOnly||elderLane)&&(!evade||elderLane||advancingBlind)?
             danger(G,s,p,foes,velocity,projection,step,null,(edge&&way===edge||firingPlan&&way===fixedPosition)?way:null):null;
           const followPlan=firingPlan&&fixedPosition&&way===fixedPosition&&testStep?.hits===0&&testStep.blocked<3;
           chasePoint=!escapeLethal&&testStep&&(s.floorNum!==50||testStep.blocked<3)&&(elderLane?testStep.hits===0&&testStep.blocked<3&&testStep.lethalAt>.32:testStep.score<14||followPlan)?way:null;
+          if(advancingBlind && testStep.hits===0 && testStep.blocked<3 && !escapeLethal)chasePoint=way;
           preciseChase=!!chasePoint&&(chasePoint===edge||firingPlan?.gate&&chasePoint===fixedPosition);
           if(firingPlan)firingDebug={way,nearest,evade,fixedPosition,move,followPlan,testStep,forecast:result.z};
           if(refuge)reason='战斗 · 撤向开阔处';
@@ -2893,7 +3110,7 @@
             const backupBox=type==='chest'&&!bossBox&&!!route;
             const navigation=bossBox||mainUpgrade||backupBox?(lootPaths||grid(G,p,true,[],4,true)):paths;
             let r=route||(type==='pickup'?navigation.pickup(o):navigation.get(o));
-            if(['chest','portal','weapon','shop'].includes(type)&&(!r||dist(p,o)<32)){
+            if(['chest','portal','weapon','shop','wander'].includes(type)&&(!r||dist(p,o)<32)){
               const good=(x,y)=>{const best=G.nearestInteractable(x,y);return best===o||type==='portal'&&best?.kind==='portal';};
               if(!r||!good(o.x,o.y)||!open(G,p,o.x,o.y)){
                 for(const radius of [8,14,19])for(const v of directions.slice(1).filter((_,i)=>i%2===0)){
@@ -2924,6 +3141,10 @@
           }
           for(const o of s.misc){
             if(o.dead||!o.interact)continue;
+            if(o.kind==='wander'&&!o.opened&&o.room===s.curRoom&&dist(p,o)<100){
+              const reward=wanderChoice(G,o).value;
+              if(reward>0)add(o,'wander',85+Math.min(42,reward*.5));
+            }
             if(o.kind==='chest'&&!o.opened){
               const candidate=(wantBackup||wantCore)&&o.reward==='weapon'&&dist(p,o)<145?
                 (lootPaths||grid(G,p,true,[],4,true)).get(o):null;
@@ -3077,7 +3298,7 @@
               }
             }
           }
-          reason=goal?({room:'探索战斗房',portal:'进入下一层',pickup:'收集金币或补给',chest:'打开宝箱',weapon:'换取更合适的武器',shop:'采购关键补给',forge:'强化主武器',well:'补足主武器'}[goal.type]):'等待护甲或寻找路线';
+          reason=goal?({room:'探索战斗房',portal:'进入下一层',pickup:'收集金币或补给',chest:'打开宝箱',weapon:'换取更合适的武器',shop:'采购关键补给',forge:'强化主武器',well:'补足主武器',wander:'选择奇遇奖励'}[goal.type]):'等待护甲或寻找路线';
           if(goal){
             const q=goal.point,d=dist(p,q); move=d>1.3?unit(q.x-p.x,q.y-p.y):{x:0,y:0};
             if(goal.type==='pickup'&&dist(p,goal.o)<9){
@@ -3092,7 +3313,7 @@
         if(change.value<=0||change.index!==p.wi||swap)fightSupply=null;
       }
       if(close&&fightSupply&&t>actAt+.32&&G.nearestInteractable(p.x,p.y)===fightSupply){act=true;actAt=t;move={x:0,y:0};}
-      if(!close&&goal&&['chest','portal','weapon','shop'].includes(goal.type)&&t>actAt+.32&&(!swap)&&(p.weapons.length<2||goal.type!=='weapon'||goal.replace===p.wi)){
+      if(!close&&goal&&['chest','portal','weapon','shop','wander'].includes(goal.type)&&t>actAt+.32&&(!swap)&&(p.weapons.length<2||goal.type!=='weapon'||goal.replace===p.wi)){
         const best=G.nearestInteractable(p.x,p.y);
         if(best===goal.o||goal.type==='portal'&&best?.kind==='portal'){
           if(gearDetourTargets.has(goal.o)){
@@ -3109,7 +3330,7 @@
         const price=G.floorServicePrice('weaponForge','lottery');
         const lastSlot=w.forgeRolls?.length===G.forgeLimit(w)-1;
         const mode=(s.trial||s.challengeWallet?.forge)?(lastSlot&&(s.trial||s.challengeWallet).forge>=2?'lottery':'standard'):lastSlot && s.floorNum<35 && weaponRole(G,p,w).boss>=roleFloor(s.floorNum).boss*1.4 && p.hp>=p.maxHp*.75 && s.coins-price>=price*2?'lottery':'standard';
-        const result=stat&&G.forgeHeldWeapon(o,mode,stat,p,goal.replace);
+        const result=stat&&coreWeapon(G,p,w)&&canFundForge(G,p,G.floorServicePrice(o.kind,mode,p))&&G.forgeHeldWeapon(o,mode,stat,p,goal.replace);
         if(result?.ok)serviced.set(o,(serviced.get(o)||0)+1);
         else ignored.set(o,t+8);
         when=-1;
@@ -3156,7 +3377,7 @@
       let aim=null,fire=false,skill=false;
       if(pick&&!swap){
         const d=dist(p,pick), vel=velocity.get(pick)||{x:0,y:0};
-        const swing=directSwing(a,p,pick);
+        const swing=directSwing(G,a,p,pick);
         const waveSpeed=a.id==='w_saber_void'?285:a.id==='w_blade_yokai'?215:a.bSpeed||a.melee?.wave?.speed||170;
         const lead=swing||melee||a.beam?0:a.id==='w_railgun_magnet'?cap(d/700,.07,.27):
           a.mechanic==='undertow'?Math.min(.62,.18+d/(165*(p.mods.bulletSpeedMul||1)))*.84:
@@ -3297,7 +3518,7 @@
         if(skill)move=dashExit(G,s,p,foes,move);
       }
       if(close&&(!pick||melee&&d>rangeOf(a)+9)&&stalled&&!swap&&weapon(G,p,w,d,true)>=0){
-        const prop=s.props.filter(x=>x.solid&&!x.dead&&!x.unbreakable&&(!melee||!x.explosive)&&dist(x,p)<Math.min(95,rangeOf(a))&&
+        const prop=s.props.filter(x=>x.solid&&!x.dead&&!x.unbreakable&&(!x.explosive||dist(x,p)>p.r+36)&&dist(x,p)<Math.min(95,rangeOf(a))&&
           G.los(p.x,p.y,x.x,x.y)).sort((x,y)=>dist(x,close)-dist(y,close))[0];
         if(prop){aim=Math.atan2(prop.y-p.y+2,prop.x-p.x);fire=a.charge?p.charge<1:a.auto||a.beam||!p._heldFire;}
         if(a.id==='w_rocket_double'&&t-lastDamage>8&&Math.abs(d-62)<(s.floorNum>=16?42:23)&&(!prop||!fire)){
@@ -3346,12 +3567,13 @@
       const travelDistance=safeRoute?dist(p,waypoint):0;
       const input=arsenalInput(G,p,foes,{mv:move,aim,fire,fireTap:fire,skill,swap,act,reload,travelDistance});
       const combatInput=bookInput(G,p,foes,input,lastBookSwap);
-      return restBeforeRoom(G,p,foes,resumeBossAttack(G,p,foes,combatInput,bossWatch,emergency));
+      return restBeforeRoom(G,p,foes,resumeBossAttack(G,p,foes,recoverRoomAttack(G,p,foes,combatInput,roomRecovery,lastNativeDamage,velocity),bossWatch,emergency));
     }
     const serviceApproaches=new WeakMap();
     const lastBookSwap={at:-Infinity},bossWatch={};
     const velocity=new WeakMap();
     return {step,reason:()=>reason,debug:()=>({firingPlan:firingPlan&&{spot:firingPlan.spot,slot:firingPlan.slot},triedShots:triedShots.size,firingDebug,extraYokaiShots,backupChestApproaches,lethalRescues,spawnerApproaches,spawnerRoutes,spawnerAudit,gateLures,gateLureEvents,lethalShotGuards,lethalShotDodges,laneEscapes,earlyEscapeEvents,bossAddGuards,longRetreats,longRetreatEvents,finalContactGuards,finalContactAudit,bossRecoveries,frostEscapes,beamFocuses,chargeArmorAvoids,chargeArmorEvents,bossAmmoTrips,ringRoutes,ammoTargets,ammoEvents,lateRoundHolds,lateRoundHoldEvents,gearDetours})};
   }
-  globalThis.WhaleClearPolicy={challengeTier,controller,pickTalent,chooseReplacement,forgeInvestment,universalTalent};
+  globalThis.WhaleClearPolicy={wanderChoice,challengeTier,controller,pickTalent,chooseReplacement,forgeInvestment,universalTalent};
 })();
+

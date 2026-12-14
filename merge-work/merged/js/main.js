@@ -320,6 +320,7 @@ function rollBuffSet(n, excludeSet = new Set()) {
 }
 function openBuffChoice(choices) {
   const st = G.st;
+  if(st.over&&st.players.every(player=>player.dead))return;
   st.pendingBuff = false;   // 计时器已触发,解除踏门封锁
   if (G.net && G.net.isHost()) { G.net.beginBuffChoice(); return; }   // 联机:双人各选
   buffChoices = choices || rollBuffSet(G.abyssContracts.has(st,'hollow') ? 2 : 3);
@@ -398,6 +399,12 @@ function update(dt) {
     G.expedition.toggleFreedom();
   }
   if(autoRun){
+    // The last enemy can die in the same tick as the player. A pending
+    // reward dialog must not suspend the native defeat timer or repeat loop.
+    if(autoRun===G.st&&autoRun.over&&!autoRun.won&&autoRun.gemsEarned==null&&
+       autoRun.p.dead&&['buff','challenge','facility','trialSix','bonusTier'].includes(scene)){
+      buffChoices=[];scene='play';
+    }
     if(shouldRepeatRun()){
       const hero=autoRun.p.hero.id,difficulty=autoRun.difficulty;
       stopPilot();
@@ -432,6 +439,7 @@ function update(dt) {
       scene='play';saveMidRun();return;
     }else if(scene==='facility'){scene='play';return;}
     else if(scene==='buff'&&buffChoices.length){pickBuff(WhaleClearPolicy.pickTalent(G,G.st.p,buffChoices));return;}
+    else if(scene==='wander'&&activeWander){selectWander(WhaleClearPolicy.wanderChoice(G,activeWander).index);return;}
     else if(scene==='bonusTier'){chooseBonusTier(3);return;}
 
   }
@@ -3451,7 +3459,7 @@ function shouldRepeatRun(){
   return autoMode==='all'&&autoRun===G.st&&autoRun?.gemsEarned!=null&&!autoRun.abandoned&&
     (scene==='dead'||scene==='win');
 }
-function canBackground(){return !!autoRun && G.isSoloAdventure() && (shouldRepeatRun() || ['play','transition','buff','bonusTier','facility','trialSix','challenge'].includes(scene));}
+function canBackground(){return !!autoRun && G.isSoloAdventure() && (shouldRepeatRun() || ['play','transition','buff','bonusTier','facility','trialSix','challenge','wander'].includes(scene));}
 G.isAdventureAutomatic=()=>!!autoRun;
 G.canAdventureBackground=canBackground;
 function syncBackground(){
